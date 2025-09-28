@@ -1,0 +1,18 @@
+{
+  "pages": {
+    "/login/page": [
+      "static/chunks/48796fcff804b0d1.js",
+      "static/chunks/2298bc66cf7be31b.js",
+      "static/chunks/ee13e89d04fc80d5.css",
+      "static/chunks/3233861e9599722b.js",
+      "static/chunks/97977f6a9bc08e22.js",
+      "static/chunks/a84aafea2e33000f.js",
+      "static/chunks/7f461081bd89e256.js",
+      "static/chunks/e743c975ec2f6a19.js",
+      "static/chunks/eb9a360d80df2c4b.js",
+      "static/chunks/990de68478e0fcfd.js",
+      "static/chunks/face9ce59c078d04.js",
+      "static/chunks/turbopack-b72fe3616127ae92.js"
+    ]
+  }
+}

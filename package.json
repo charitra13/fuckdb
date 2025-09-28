@@ -1,27 +1,22 @@
 {
-  "name": "dbfuck",
-  "version": "0.1.0",
+  "name": "fuckdb",
   "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "next dev --turbopack",
-    "build": "next build --turbopack",
-    "start": "next start",
+    "setup": "./setup.sh",
+    "dev:web": "pnpm --filter web dev",
+    "dev:backend": "pnpm --filter backend dev", 
+    "build:web": "pnpm --filter web build",
+    "build:backend": "pnpm --filter backend build",
+    "dev": "pnpm -r --parallel dev",
     "lint": "eslint"
   },
-  "dependencies": {
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
-    "next": "15.5.4"
-  },
   "devDependencies": {
-    "typescript": "^5",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "@tailwindcss/postcss": "^4",
-    "tailwindcss": "^4",
-    "eslint": "^9",
-    "eslint-config-next": "15.5.4",
-    "@eslint/eslintrc": "^3"
+    "typescript": "^5"
   }
 }
