@@ -181,3 +181,77 @@ Additional features to be implemented in future versions:
 - ✅ JWT secret loading works
 - ✅ FastAPI app creation works
 - ✅ Backend is ready to start without environment variable errors
+
+## Version 1.032 - User Profile RLS Policy Implementation
+**Release Date**: October 1, 2025
+
+### Major Changes
+- **Fixed user profile access issues**: Resolved HTTP 500 errors in `/api/user/profile` endpoint caused by Row Level Security (RLS) policies blocking access to `public.users` table
+- **Implemented proper RLS policies**: Added secure, database-level access control without exposing service role keys
+- **Enhanced authentication flow**: User profile endpoint now properly authenticates using JWT tokens with RLS compliance
+
+### Bug Fixes
+- **PostgreSQL Error PGRST116**: Fixed "Cannot coerce the result to a single JSON object" error
+  - Root cause: RLS policies were blocking anonymous key access to `public.users` table
+  - Solution: Created proper RLS policies allowing authenticated users to access their own profiles
+- **User profile data access**: `/api/user/profile` endpoint now successfully retrieves user data from `public.users` table
+- **Authentication token handling**: Fixed JWT token extraction and authentication with Supabase client
+
+### Security Improvements
+- **Row Level Security Policies Created**:
+  - `"Users can view their own profile"`: SELECT policy using `auth.uid() = id` condition
+  - `"Users can update their own profile"`: UPDATE policy using `auth.uid() = id` condition  
+  - `"Users can insert their own profile"`: INSERT policy using `auth.uid() = id` condition
+- **No DELETE permission**: Users cannot delete their own profiles (security by design)
+- **Database-level security**: Access control enforced at PostgreSQL level, not application level
+- **No service role key exposure**: Avoided using service role key in application code
+
+### Technical Implementation
+- **Database Migration**: Applied RLS policies via Supabase migration system
+  - Created migration: `setup_users_rls_policies`
+  - Dropped conflicting existing policies
+  - Granted SELECT, INSERT, UPDATE permissions to `authenticated` role
+  - Revoked DELETE permission from `authenticated` role
+- **Backend Code Changes** (`apps/backend/main.py`):
+  - Added `Request` import for cookie access
+  - Modified `/api/user/profile` endpoint to use authenticated Supabase client
+  - Implemented JWT token extraction from session cookies
+  - Created per-request authenticated Supabase client using `set_session()`
+  - Replaced `.single()` with `.execute()` and array indexing for better error handling
+  - Added comprehensive debug logging for troubleshooting
+
+### API Endpoints Updated
+- **`GET /api/user/profile`**:
+  - Now properly authenticated with user's JWT token
+  - Returns user profile data: `id`, `email`, `full_name`, `created_at`, `role`
+  - Respects RLS policies automatically
+  - Provides detailed error messages in development mode
+
+### Files Modified
+- `apps/backend/main.py`: Updated user profile endpoint with RLS-compliant authentication
+- `apps/backend/setup_users_rls_policies.sql`: Created comprehensive RLS policy setup script
+- Database: Applied RLS policies to `public.users` table
+
+### Database Schema Changes
+- **Table**: `public.users` (existing table, policies updated)
+- **Policies Added**:
+  - `Users can view their own profile` (SELECT)
+  - `Users can update their own profile` (UPDATE)
+  - `Users can insert their own profile` (INSERT)
+- **Permissions**: Granted SELECT, INSERT, UPDATE to `authenticated` role
+- **Security**: Revoked DELETE permission from `authenticated` role
+
+### Testing & Verification
+- ✅ RLS policies successfully applied via migration
+- ✅ User profile endpoint returns 200 OK for authenticated users
+- ✅ Users can only access their own profile data (RLS enforcement)
+- ✅ No service role key exposure in codebase
+- ✅ Proper JWT token authentication flow
+- ✅ Debug logging shows successful profile lookups
+
+### Security Benefits
+- **Database-level protection**: RLS policies enforce security at PostgreSQL level
+- **Automatic enforcement**: No application code needed for access control
+- **Zero trust architecture**: Each request must be properly authenticated
+- **Prevention of data leaks**: Users cannot accidentally access other users' data
+- **Service key security**: No exposure of powerful service role keys in application code

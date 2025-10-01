@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 import json
 import os
@@ -103,20 +103,40 @@ def get_current_user_profile(user=Depends(get_current_user)):
         raise HTTPException(status_code=500, detail=error_detail)
 
 @app.get("/api/user/profile", tags=["User"])
-def get_user_profile(user=Depends(get_current_user)):
-    """Get detailed user profile from Supabase"""
+def get_user_profile(user=Depends(get_current_user), request: Request):
+    """Get detailed user profile from Supabase with RLS"""
     try:
         user_id = user.get('sub')
         if not user_id:
             raise HTTPException(status_code=401, detail="Invalid user token")
         
-        # Fetch user details from Supabase users table
-        response = supabase.table("users").select("*").eq("id", user_id).single().execute()
+        if DEBUG:
+            print(f"🔍 Looking up user profile for ID: {user_id}")
         
-        if not response.data:
+        # Get JWT token from cookie to authenticate with Supabase
+        jwt_token = request.cookies.get("session")
+        if not jwt_token:
+            raise HTTPException(status_code=401, detail="No session token found")
+        
+        # Create authenticated Supabase client with user's JWT token
+        from supabase import create_client
+        supabase_auth = create_client(SUPABASE_URL, SUPABASE_KEY)
+        
+        # Set the auth token for this request
+        supabase_auth.auth.set_session({"access_token": jwt_token})
+        
+        # Now the RLS policies will allow access since we're authenticated as the user
+        response = supabase_auth.table("users").select("id, email, full_name, created_at").eq("id", user_id).execute()
+        
+        if not response.data or len(response.data) == 0:
+            if DEBUG:
+                print(f"❌ No user profile found for ID: {user_id}")
             raise HTTPException(status_code=404, detail="User profile not found")
         
-        user_data = response.data
+        user_data = response.data[0]  # Get first result
+        if DEBUG:
+            print(f"✅ Found user profile: {user_data.get('email')}")
+            
         return {
             "status": "success",
             "profile": {
