@@ -14,7 +14,7 @@
 /coverage
 
 # next.js
-/.next/
+.next/
 /out/
 
 # production
@@ -36,8 +36,11 @@ yarn-error.log*
 # vercel
 .vercel
 
-#cache
-apps/backend/__pycache__
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
 
 
 # typescript
