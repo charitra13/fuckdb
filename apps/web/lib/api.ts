@@ -191,6 +191,13 @@ export const projectsApi = {
   },
 
   /**
+   * Create a new project
+   */
+  async createProject(name: string, description?: string): Promise<{ status: string; project: ProjectDetails }> {
+    return apiClient.post('/projects', { name, description });
+  },
+
+  /**
    * Get specific project details
    */
   async getProject(projectId: string): Promise<{ status: string; project: ProjectDetails }> {

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Search, Plus, User, LogOut, FolderOpen, Calendar } from 'lucide-react'
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input } from '@fuckdb/ui'
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, Label, Textarea } from '@fuckdb/ui'
 import api, { getFirstName } from '@/lib/api'
 
 interface Project {
@@ -28,6 +28,10 @@ export default function ProjectsPage() {
   const [filteredProjects, setFilteredProjects] = useState<Project[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [isLoading, setIsLoading] = useState(true)
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isCreating, setIsCreating] = useState(false)
+  const [formData, setFormData] = useState({ name: '', description: '' })
+  const [formError, setFormError] = useState('')
   const router = useRouter()
 
   useEffect(() => {
@@ -88,8 +92,53 @@ export default function ProjectsPage() {
   }
 
   const handleNewProject = () => {
-    // TODO: Implement new project creation
-    alert('New project creation will be implemented soon!')
+    setFormData({ name: '', description: '' })
+    setFormError('')
+    setIsDialogOpen(true)
+  }
+
+  const handleCreateProject = async () => {
+    // Validate form
+    if (!formData.name.trim()) {
+      setFormError('Project name is required')
+      return
+    }
+
+    if (formData.name.length > 100) {
+      setFormError('Project name must not exceed 100 characters')
+      return
+    }
+
+    if (formData.description && formData.description.length > 500) {
+      setFormError('Project description must not exceed 500 characters')
+      return
+    }
+
+    setFormError('')
+    setIsCreating(true)
+
+    try {
+      const response = await api.projects.createProject(
+        formData.name.trim(),
+        formData.description.trim() || undefined
+      )
+
+      if (response.status === 'success' && response.project) {
+        // Add new project to the beginning of the list
+        const newProject = response.project
+        setProjects([newProject, ...projects])
+        setFilteredProjects([newProject, ...filteredProjects])
+        
+        // Close dialog and reset form
+        setIsDialogOpen(false)
+        setFormData({ name: '', description: '' })
+      }
+    } catch (error: any) {
+      console.error('Error creating project:', error)
+      setFormError(error.message || 'Failed to create project. Please try again.')
+    } finally {
+      setIsCreating(false)
+    }
   }
 
   const formatDate = (dateString: string) => {
@@ -248,6 +297,76 @@ export default function ProjectsPage() {
           )}
         </motion.div>
       </main>
+
+      {/* New Project Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Create New Project</DialogTitle>
+            <DialogDescription>
+              Enter the details for your new project. You can always edit these later.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="project-name">
+                Project Name <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="project-name"
+                placeholder="Enter project name"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                disabled={isCreating}
+                maxLength={100}
+                className="w-full"
+              />
+              <span className="text-xs text-gray-500">
+                {formData.name.length}/100 characters
+              </span>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="project-description">Description (Optional)</Label>
+              <Textarea
+                id="project-description"
+                placeholder="Enter project description"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                disabled={isCreating}
+                maxLength={500}
+                rows={4}
+                className="w-full resize-none"
+              />
+              <span className="text-xs text-gray-500">
+                {formData.description.length}/500 characters
+              </span>
+            </div>
+            {formError && (
+              <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md p-3">
+                {formError}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsDialogOpen(false)}
+              disabled={isCreating}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleCreateProject}
+              disabled={isCreating || !formData.name.trim()}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {isCreating ? 'Creating...' : 'Create Project'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 import json
 import os
 from dotenv import load_dotenv
@@ -33,6 +34,13 @@ def handle_error(error: Exception, context: str = "Server error"):
     else:
         error_detail = context
     return error_detail
+
+# =============================
+# Request/Response Models
+# =============================
+class CreateProjectRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100, description="Project name")
+    description: str | None = Field(None, max_length=500, description="Project description")
 
 # FastAPI app initialization
 app = FastAPI(
@@ -213,6 +221,61 @@ def list_projects(user=Depends(get_current_user)):
         raise  # Re-raise HTTP exceptions as-is
     except Exception as e:
         error_detail = handle_error(e, "Failed to list projects")
+        raise HTTPException(status_code=500, detail=error_detail)
+
+@app.post("/projects", tags=["Projects"])
+def create_project(project_data: CreateProjectRequest, user=Depends(get_current_user)):
+    """Create a new project for authenticated user in Supabase"""
+    try:
+        if DEBUG:
+            print(f"Creating project for user: {user.get('email')}")
+        
+        user_id = user.get('sub')
+        if not user_id:
+            raise HTTPException(status_code=401, detail="Invalid user token")
+        
+        # Validate input
+        if not project_data.name or not project_data.name.strip():
+            raise HTTPException(status_code=400, detail="Project name is required")
+        
+        if len(project_data.name) > 100:
+            raise HTTPException(status_code=400, detail="Project name must not exceed 100 characters")
+        
+        if project_data.description and len(project_data.description) > 500:
+            raise HTTPException(status_code=400, detail="Project description must not exceed 500 characters")
+        
+        # Insert project into Supabase
+        new_project = {
+            "owner_id": user_id,
+            "name": project_data.name.strip(),
+            "description": project_data.description.strip() if project_data.description else None
+        }
+        
+        response = supabase.table("projects").insert(new_project).execute()
+        
+        if not response.data or len(response.data) == 0:
+            raise HTTPException(status_code=500, detail="Failed to create project")
+        
+        created_project = response.data[0]
+        
+        if DEBUG:
+            print(f"Project created successfully: {created_project['id']}")
+        
+        return {
+            "status": "success",
+            "project": {
+                "id": created_project["id"],
+                "name": created_project["name"],
+                "description": created_project["description"],
+                "created_at": created_project["created_at"],
+                "owner_id": created_project["owner_id"]
+            }
+        }
+    
+    except HTTPException:
+        raise  # Re-raise HTTP exceptions as-is
+    except Exception as e:
+        error_detail = handle_error(e, "Failed to create project")
         raise HTTPException(status_code=500, detail=error_detail)
 
 @app.get("/projects/{project_id}", tags=["Projects"])
