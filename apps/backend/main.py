@@ -119,11 +119,15 @@ def get_user_profile(request: Request, user=Depends(get_current_user)):
             raise HTTPException(status_code=401, detail="No session token found")
         
         # Create authenticated Supabase client with user's JWT token
-        from supabase import create_client
-        supabase_auth = create_client(SUPABASE_URL, SUPABASE_KEY)
+        # Use the JWT token as authorization header to bypass RLS properly
+        from supabase import create_client, Client
+        from supabase.lib.client_options import ClientOptions
         
-        # Set the auth token for this request
-        supabase_auth.auth.set_session({"access_token": jwt_token})
+        # Create client with custom headers including the user's JWT token
+        options = ClientOptions(
+            headers={"Authorization": f"Bearer {jwt_token}"}
+        )
+        supabase_auth: Client = create_client(SUPABASE_URL, SUPABASE_KEY, options)
         
         # Now the RLS policies will allow access since we're authenticated as the user
         response = supabase_auth.table("users").select("id, email, full_name, created_at").eq("id", user_id).execute()

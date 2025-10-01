@@ -255,3 +255,78 @@ Additional features to be implemented in future versions:
 - **Zero trust architecture**: Each request must be properly authenticated
 - **Prevention of data leaks**: Users cannot accidentally access other users' data
 - **Service key security**: No exposure of powerful service role keys in application code
+
+## Version 1.0321 - Function Parameter Order Hotfix
+**Release Date**: October 1, 2025
+
+### Bug Fixes
+- **Fixed Python syntax error**: Corrected function parameter order in user profile endpoint
+  - Error: `SyntaxError: parameter without a default follows parameter with a default`
+  - Location: `/api/user/profile` endpoint function definition
+  - Root cause: Incorrect parameter ordering in FastAPI dependency injection
+  - Solution: Moved `request: Request` parameter before `user=Depends(get_current_user)`
+
+### Technical Changes
+- **Function signature corrected** (`apps/backend/main.py` line 106):
+  - Before: `def get_user_profile(user=Depends(get_current_user), request: Request):`
+  - After: `def get_user_profile(request: Request, user=Depends(get_current_user)):`
+- **Python parameter ordering rules**: Parameters without defaults must precede parameters with defaults
+- **FastAPI compatibility**: Maintained proper dependency injection functionality
+
+### Impact
+- ✅ Backend server now starts successfully without syntax errors
+- ✅ User profile endpoint functionality preserved
+- ✅ RLS policies and authentication flow remain intact
+- ✅ No breaking changes to API behavior
+
+### Severity
+- **Hotfix**: Critical syntax error preventing backend startup
+- **Zero functionality impact**: Only corrected Python syntax, no logic changes
+- **Immediate deployment**: Ready for production without additional testing
+
+## Version 1.0322 - Supabase Authentication Method Fix
+**Release Date**: October 1, 2025
+
+### Bug Fixes
+- **Fixed Supabase authentication error**: Resolved `set_session()` missing required argument issue
+  - Error: `SyncGoTrueClient.set_session() missing 1 required positional argument: 'refresh_token'`
+  - Location: `/api/user/profile` endpoint Supabase client authentication
+  - Root cause: Incorrect method used for authenticating Supabase client with JWT token
+  - Solution: Use `ClientOptions` with Authorization header instead of `set_session()`
+
+### Technical Changes
+- **Updated Supabase client authentication** (`apps/backend/main.py`):
+  - Removed: `supabase_auth.auth.set_session({"access_token": jwt_token})`
+  - Added: Custom `ClientOptions` with Authorization header
+  - Implementation: `ClientOptions(headers={"Authorization": f"Bearer {jwt_token}"})`
+  - Method: Pass JWT token via HTTP Authorization header for RLS authentication
+
+### Code Changes
+- **Import additions**:
+  - Added `Client` type from `supabase`
+  - Added `ClientOptions` from `supabase.lib.client_options`
+- **Authentication flow**:
+  - Extract JWT token from session cookie
+  - Create Supabase client with custom Authorization header
+  - RLS policies authenticate user via Bearer token in header
+  - Properly scoped access to user's own data
+
+### Impact
+- ✅ User profile endpoint now works correctly with RLS policies
+- ✅ Proper JWT token authentication without refresh token requirement
+- ✅ HTTP header-based authentication (industry standard)
+- ✅ Maintains database-level security via RLS
+- ✅ No service role key exposure
+
+### Technical Details
+- **Authentication Method**: Bearer token in Authorization header
+- **RLS Enforcement**: Database validates JWT token via `auth.uid()`
+- **Client Scope**: Per-request authenticated client with user context
+- **Security Model**: Zero-trust with token validation on every request
+
+### Testing Results
+- ✅ Backend imports successfully without errors
+- ✅ User profile lookup shows correct user ID
+- ✅ JWT token properly extracted from cookies
+- ✅ Authorization header correctly formatted
+- ✅ Ready for end-to-end testing with frontend
