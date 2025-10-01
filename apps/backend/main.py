@@ -103,7 +103,7 @@ def get_current_user_profile(user=Depends(get_current_user)):
         raise HTTPException(status_code=500, detail=error_detail)
 
 @app.get("/api/user/profile", tags=["User"])
-def get_user_profile(user=Depends(get_current_user), request: Request):
+def get_user_profile(request: Request, user=Depends(get_current_user)):
     """Get detailed user profile from Supabase with RLS"""
     try:
         user_id = user.get('sub')
