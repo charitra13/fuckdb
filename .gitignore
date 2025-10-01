@@ -36,6 +36,20 @@ yarn-error.log*
 # vercel
 .vercel
 
+#cache
+apps/backend/__pycache__
+
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+#AI Agent
+.cursorignore
+.cursor/
+.cursor/mcp.json
+.cursor/mcp.json
+CLAUDE.md
+WARP.md
+ai_agent.md
+GEMINI.md
