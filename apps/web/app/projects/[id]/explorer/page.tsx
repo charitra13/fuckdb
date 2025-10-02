@@ -10,10 +10,11 @@ import {
   Search, 
   Table, 
   Database,
-  Settings,
+  PanelRight,
   X,
   Save,
-  RefreshCw
+  RefreshCw,
+  ArrowLeft
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { SchemaNavigation } from "@/components/explorer/SchemaNavigation"
@@ -85,21 +86,36 @@ export default function SchemaExplorerPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [showProperties, setShowProperties] = useState(true)
+  const [searchExpanded, setSearchExpanded] = useState(false)
 
-  // Load dictionary on mount
+  // Check authentication and load dictionary on mount
   useEffect(() => {
-    loadDictionary()
+    const checkAuthAndLoad = async () => {
+      try {
+        const isAuthenticated = await apiClient.get('/api/v1/auth/me').then(() => true).catch(() => false);
+        if (!isAuthenticated) {
+          router.push('/login');
+          return;
+        }
+        await loadDictionary();
+      } catch (error) {
+        console.error('Error checking authentication:', error);
+        router.push('/login');
+      }
+    };
+
+    checkAuthAndLoad();
   }, [projectId])
 
   const loadDictionary = async () => {
     try {
       setLoading(true)
-      const response = await apiClient.get<{ dictionary: Dictionary }>(`/api/v1/projects/${projectId}/versions/latest`)
-      if (response.dictionary) {
-        setDictionary(response.dictionary)
+      const response = await apiClient.get<{ data: { dictionary: Dictionary; version: any } }>(`/api/v1/projects/${projectId}/versions/latest`)
+      if (response.data?.dictionary) {
+        setDictionary(response.data.dictionary)
         // Set first schema as selected by default
-        if (response.dictionary.schemas?.length > 0) {
-          setSelectedSchema(response.dictionary.schemas[0].name)
+        if (response.data.dictionary.schemas?.length > 0) {
+          setSelectedSchema(response.data.dictionary.schemas[0].name)
         }
       } else {
         // No dictionary exists, create initial version
@@ -236,71 +252,72 @@ export default function SchemaExplorerPage() {
 
   return (
     <div className="h-screen flex flex-col">
-      {/* Header */}
-      <header className="border-b px-4 py-2 flex items-center justify-between" role="banner">
-        <div className="flex items-center space-x-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push(`/projects`)}
-            aria-label="Back to projects"
-          >
-            ← Back to Projects
-          </Button>
-          <h1 className="text-lg font-semibold">Schema Explorer</h1>
-          <Badge variant="secondary" aria-label={`Version ${dictionary?.version || 1}`}>Version {dictionary?.version || 1}</Badge>
-        </div>
-        <div className="flex items-center space-x-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={loadDictionary}
-            disabled={loading}
-            aria-label="Refresh schema data"
-          >
-            <RefreshCw className="h-4 w-4 mr-1" aria-hidden="true" />
-            Refresh
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSaveChanges}
-            disabled={saving}
-            loading={saving}
-            loadingText="Saving..."
-            aria-label="Save schema changes"
-          >
-            <Save className="h-4 w-4 mr-1" aria-hidden="true" />
-            Save Changes
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setShowProperties(!showProperties)}
-            aria-label={showProperties ? 'Hide properties panel' : 'Show properties panel'}
-          >
-            <Settings className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      </header>
-
       {/* Main Content */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left Sidebar - Schema Navigation */}
-        <aside className="w-64 border-r bg-muted/10" role="complementary" aria-label="Schema navigation">
-          <div className="p-2 border-b">
-            <div className="relative">
-              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <Input
-                placeholder="Search tables..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 h-8"
-                aria-label="Search tables"
-              />
+        <aside className="w-64 border-r bg-muted/10 flex flex-col" role="complementary" aria-label="Schema navigation">
+          {/* Left Panel Header */}
+          <div className="border-b px-2 py-2 flex flex-col space-y-2">
+            <Button
+              variant="ghost"
+              size="lg"
+              className="rounded-lg justify-start w-auto px-2"
+              onClick={() => router.push(`/projects`)}
+              aria-label="Back to projects"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <div className="px-2 flex items-center justify-between">
+              <h1 className="text-base font-semibold">Schema Explorer</h1>
+              <Badge variant="secondary" className="text-xs" aria-label={`Version ${dictionary?.version || 1}`}>V{dictionary?.version || 1}</Badge>
             </div>
           </div>
+
+          {/* Search Section */}
+          <div className="p-2">
+            {!searchExpanded ? (
+              <Button
+                variant="ghost"
+                size="lg"
+                className="rounded-lg justify-start w-auto px-2"
+                onClick={() => setSearchExpanded(true)}
+                aria-label="Open search"
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            ) : (
+              <div className="relative">
+                <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  placeholder="Search tables..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onBlur={() => {
+                    if (!searchQuery) {
+                      setSearchExpanded(false)
+                    }
+                  }}
+                  className="pl-8 h-10"
+                  aria-label="Search tables"
+                  autoFocus
+                />
+                {searchQuery && (
+                  <button
+                    className="absolute right-2 top-1/2 transform -translate-y-1/2"
+                    onClick={() => {
+                      setSearchQuery("")
+                      setSearchExpanded(false)
+                    }}
+                    aria-label="Clear search"
+                  >
+                    <X className="h-4 w-4 text-muted-foreground hover:text-foreground" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
           
-          <ScrollArea className="h-[calc(100vh-8rem)]">
+          <ScrollArea className="flex-1">
             <SchemaNavigation
               schemas={dictionary?.schemas || []}
               selectedSchema={selectedSchema}
@@ -316,6 +333,44 @@ export default function SchemaExplorerPage() {
 
         {/* Center - Table Tabs and Content */}
         <main className="flex-1 flex flex-col" role="main">
+          {/* Main Header with Actions */}
+          <header className="border-b px-4 py-2 flex items-center justify-end" role="banner">
+            <div className="flex items-center space-x-2">
+              <Button
+                size="lg"
+                variant="outline"
+                className="rounded-lg"
+                onClick={loadDictionary}
+                disabled={loading}
+                aria-label="Refresh schema data"
+              >
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Refresh
+              </Button>
+              <Button
+                size="lg"
+                className="rounded-lg"
+                onClick={handleSaveChanges}
+                disabled={saving}
+                loading={saving}
+                loadingText="Saving..."
+                aria-label="Save schema changes"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                Save Changes
+              </Button>
+              <Button
+                variant="ghost"
+                size="lg"
+                className="rounded-lg"
+                onClick={() => setShowProperties(!showProperties)}
+                aria-label={showProperties ? 'Hide properties panel' : 'Show properties panel'}
+              >
+                <PanelRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          </header>
+
           {openTabs.length > 0 ? (
             <>
               {/* Tab Bar */}

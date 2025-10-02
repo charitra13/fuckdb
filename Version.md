@@ -1,5 +1,545 @@
 # Version History
 
+## Version 1.2.14 - Schema Explorer API Response Bug Fix
+**Release Date**: October 2, 2025
+
+### Critical Bug Fix
+- Fixed Schema Explorer not loading dictionary data due to API response structure mismatch
+- Corrected response path from `response.dictionary` to `response.data.dictionary`
+- Schema Explorer now properly displays schemas, tables, and columns
+- Users can now create schemas, add tables, and define columns as intended
+
+### Issue Description
+The Schema Explorer page was showing "No schemas defined" despite the backend successfully creating dictionary versions with default schemas. The root cause was a mismatch between the frontend's expected API response structure and the actual backend response format.
+
+### Technical Details
+- Backend returns: `{ status: "success", data: { dictionary: {...}, version: {...} } }`
+- Frontend was incorrectly accessing: `response.dictionary`
+- Fixed to correctly access: `response.data.dictionary`
+- Updated TypeScript type annotation to match actual API response structure
+
+### Impact
+- Schema Explorer is now fully functional
+- Users can create and manage schemas, tables, and columns
+- All schema exploration features are now accessible
+- Fixes the initialization flow for new projects
+
+### Files Modified
+- `/apps/web/app/projects/[id]/explorer/page.tsx`: Fixed `loadDictionary()` function to access correct response path
+
+---
+
+## Version 1.2.13 - Authentication Redirect Logic
+**Release Date**: October 2, 2025
+
+### Authentication Flow Improvements
+- Added automatic redirect to dashboard for authenticated users accessing public pages (home, login, signup)
+- Added automatic redirect to login for unauthenticated users accessing protected pages (dashboard, projects, explorer)
+- Improved user experience by preventing authenticated users from seeing login/signup forms
+- Enhanced security by enforcing authentication on all protected routes
+- Added loading state during authentication check to prevent flash of incorrect content
+
+### Public Pages (Home, Login, Signup)
+- Implemented authentication check on component mount
+- Redirect authenticated users to dashboard immediately
+- Show loading spinner during authentication verification
+- Prevents authenticated users from accessing login/signup forms
+
+### Protected Pages (Dashboard, Projects, Explorer)
+- Added authentication check before data fetching
+- Redirect unauthenticated users to login page immediately
+- No delay or error messages for unauthenticated access
+- Enhanced security by checking auth status first
+
+### Technical Changes
+- Implemented `useEffect` hook to check authentication on component mount for all pages
+- Added `api.auth.checkAuth()` call to verify user authentication status
+- Added loading spinner during authentication verification
+- Consistent authentication flow across all pages
+- Protected routes now check authentication before fetching any data
+
+### Files Modified
+- `/apps/web/app/page.tsx`: Added authentication check and redirect logic to home page
+- `/apps/web/app/login/page.tsx`: Added authentication check and redirect logic to login page
+- `/apps/web/app/signup/page.tsx`: Added authentication check and redirect logic to signup page
+- `/apps/web/app/dashboard/page.tsx`: Added authentication check before data fetching
+- `/apps/web/app/projects/page.tsx`: Added authentication check before data fetching
+- `/apps/web/app/projects/[id]/explorer/page.tsx`: Added authentication check before loading dictionary
+
+---
+
+## Version 1.2.12 - Dashboard UI Consistency Improvements
+**Release Date**: October 2, 2025
+
+### Loading State Fix
+- Fixed dashboard loading screen to use spinning icon with static text
+- Replaced rotating `LoadingSpinner` component with consistent loading pattern
+- Now uses `RefreshCw` icon with `animate-spin` class and static "Loading dashboard..." text
+- Matches the loading pattern used in schema explorer and other pages
+
+### Button Standardization
+- Updated all buttons on dashboard page to follow UI standards
+- Changed all button sizes from `size="sm"` to `size="lg"` for consistency
+- Added `rounded-lg` className to all buttons for proper corner rounding
+- Affected buttons:
+  - "View Projects" button in Projects card
+  - "Manage Settings" button in Settings card
+  - "Update Profile" button in Getting Started section
+  - "Take Tour" button in Getting Started section
+
+### Files Modified
+- `/apps/web/app/dashboard/page.tsx`: Fixed loading state and updated all button styling to match UI standards
+
+---
+
+## Version 1.2.11 - Schema Explorer UI Enhancements
+**Release Date**: October 2, 2025
+
+### Major Layout Restructuring
+- Reorganized header layout: left panel now contains back button, title, and version badge
+- Main content area header contains only action buttons (Refresh, Save Changes, Panel Toggle)
+- Back arrow, "Schema Explorer" title, and version badge now properly contained within left panel border
+- Improved visual separation between navigation and main content areas
+
+### UI Improvements
+- Updated all buttons to follow UI standards with `size="lg"` and `rounded-lg` styling
+- Replaced back navigation button with arrow icon only (removed "Back to Projects" text)
+- Changed properties panel toggle icon from Settings to PanelRight for better clarity
+- Implemented collapsible search in left panel - shows only search icon by default, expands on click
+- Reduced Properties heading size from 24px to 20px (text-xl) for better visual hierarchy
+- Aligned empty state info text between main editor and properties panel at the same height
+
+### Layout Changes
+- Left panel header now uses vertical stacking for better space utilization
+- Title size reduced to text-base for better fit within panel width
+- Version badge shortened to "V1" format with smaller text for compact display
+- Left panel now properly uses flexbox for responsive height management
+- Main content area has dedicated header section aligned with right panel
+
+### Button Standardization
+- **Back Button**: Now uses ghost variant with ArrowLeft icon only
+- **Refresh Button**: Updated to `size="lg"` with `rounded-lg`
+- **Save Changes Button**: Updated to `size="lg"` with `rounded-lg`
+- **Panel Toggle Button**: Uses PanelRight icon instead of Settings icon
+
+### Search Functionality
+- Search bar in left panel is now collapsible
+- Default state shows left-aligned search icon button with no border
+- Clicking expands to full-width search input with auto-focus
+- Includes clear button (X) when search has text
+- Automatically collapses when blurred if empty
+- Search input height increased to h-10 for consistency
+- Removed bottom border divider for cleaner appearance
+
+### Visual Alignment
+- Properties panel empty state icon size increased from h-8 to h-12 to match main editor
+- Info text spacing adjusted to align vertically with main editor area
+- Added negative top margin (-mt-[61px]) to compensate for header height
+- Consistent icon sizes and spacing across both empty states
+
+### Files Modified
+- `/apps/web/app/projects/[id]/explorer/page.tsx`: Updated buttons, added collapsible search
+- `/apps/web/components/explorer/PropertiesPanel.tsx`: Updated heading size and aligned empty state
+
+---
+
+## Version 1.2.10 - Create Project Dialog Refinements
+**Release Date**: October 2, 2025
+
+### UI Polish
+- Enhanced dialog border radius from `rounded-lg` to `rounded-2xl` for more prominent rounded corners
+- Repositioned close button to better align in top-right corner (from right-6/top-6 to right-4/top-4)
+- Removed background color divider from dialog header for cleaner appearance
+- Reduced spacing between heading and form content for more compact layout
+  - DialogDescription margin reduced from `mt-2` to `mt-1`
+  - Content padding adjusted from `py-6` to `pt-1 pb-6`
+
+### Files Modified
+- `/packages/ui/src/dialog.tsx`: Updated DialogContent with rounded-2xl and close button positioning
+- `/apps/web/app/projects/page.tsx`: Adjusted DialogHeader and content spacing
+
+---
+
+## Version 1.2.9 - Create Project Dialog Design Enhancement
+**Release Date**: October 2, 2025
+
+### UI Improvements
+- Completely redesigned "Create New Project" dialog with modern, polished styling
+- Enhanced visual hierarchy with section dividers and background colors
+- Improved spacing, padding, and layout consistency
+- Better form field styling with proper sizing and typography
+
+### Design Changes
+- **Dialog Header**: 
+  - Larger title (text-2xl) with bold weight
+  - Light background (bg-muted/30) with bottom border
+  - Better spacing and visual separation
+  
+- **Form Fields**:
+  - Increased input height to h-11 (44px) for better touch targets
+  - Enhanced label styling with semibold font weight
+  - Improved placeholder and text sizing (text-base)
+  - Better character counter placement and spacing
+  
+- **Footer/Actions**:
+  - Light background (bg-muted/30) with top border
+  - Increased button heights to h-11 with better padding
+  - Create button uses black background with white text
+  - Improved button spacing (gap-3)
+  
+- **Overall Layout**:
+  - Dialog width increased to 550px for better content display
+  - Removed default padding and gaps for custom section control
+  - Added overflow-hidden for clean edges
+  - Alert messages now have left border accent (border-l-4)
+
+### Files Modified
+- `/apps/web/app/projects/page.tsx`: Redesigned dialog component with enhanced styling
+
+---
+
+## Version 1.2.8 - Dialog Modal CSS Positioning Fix
+**Release Date**: October 2, 2025
+
+### Bug Fixes
+- Restored critical CSS positioning rules for dialog modals
+- Fixed "New Project" modal dialog not appearing or being off-screen
+- Added explicit positioning, centering, and z-index rule for Radix UI dialogs
+
+### Technical Details
+- **Dialog Positioning**: 
+  - Fixed position with 50% top/left and -50% transform for perfect centering
+  - z-index: 50 to ensure proper stacking
+  - max-height: 90vh with overflow-y: auto for long content
+- **Dialog Overlay**: Proper full-screen backdrop with correct z-index
+- **Popper Content**: Fixed positioning for dropdown/popover content
+
+### Files Modified
+- `/apps/web/app/globals.css`: Added dialog positioning CSS rules in @layer components
+
+---
+
+## Version 1.2.7 - Dropdown Menu Animation Enhancement
+**Release Date**: October 2, 2025
+
+### UI Improvements
+- Added subtle Framer Motion animations to account dropdown menu
+- Dropdown now appears with smooth fade-in, slide-down, and scale animation
+- Animation duration: 200ms with easeOut timing for natural feel
+- Enhances user experience with polished interaction feedback
+
+### Animation Details
+- **Initial state**: Opacity 0, translated up 10px, scaled to 95%
+- **Animate state**: Opacity 1, no translation, scaled to 100%
+- **Exit state**: Returns to initial state for smooth closing
+- **Timing**: 0.2s duration with easeOut easing function
+
+### Files Modified
+- `/apps/web/app/dashboard/page.tsx`: Added Framer Motion animation to dropdown
+- `/apps/web/app/projects/page.tsx`: Added Framer Motion animation to dropdown
+
+---
+
+## Version 1.2.6 - Icon Background Styling Update
+**Release Date**: October 2, 2025
+
+### UI Improvements
+- Changed user initial icon (left side of navbar) from gradient to solid black background with white text
+- Updated account dropdown icon from gradient to solid black background with white icon
+- Applied consistent solid black background styling across dashboard and projects pages
+- Enhanced visual consistency and clarity of navigation icons
+
+### Files Modified
+- `/apps/web/app/dashboard/page.tsx`: Updated account dropdown icon styling
+- `/apps/web/app/projects/page.tsx`: Updated both user initial icon and account dropdown icon styling
+
+---
+
+## Version 1.2.5 - Authentication Cookie Support Fix
+**Release Date**: October 2, 2025
+
+### Bug Fixes
+- Fixed "Invalid authorization header" error when accessing schema explorer and dictionary endpoints
+- Updated authentication token extraction to check cookies first, then Authorization header
+- Resolved mismatch between cookie-based login and header-only API authentication
+
+### Technical Details
+- **Root Cause**: The `get_user_supabase()` helper function in versions and tables APIs only checked for Authorization header, while the login flow sets authentication token in HTTP-only cookies
+- **Solution**: Updated token extraction logic to match the pattern used in `get_current_user()`:
+  1. First check for `session` cookie (web app authentication)
+  2. Fall back to `Authorization` header (API client authentication)
+  3. Raise error only if both methods fail
+
+### Files Modified
+- `/apps/backend/api/v1/versions.py`: Updated `get_user_supabase()` to support cookie-based authentication
+- `/apps/backend/api/v1/tables.py`: Updated `get_user_supabase()` to support cookie-based authentication
+
+### Impact
+- Schema explorer now loads successfully after login
+- Dictionary operations work correctly with cookie-based authentication
+- Maintains backward compatibility with Authorization header for API clients
+
+---
+
+## Version 1.2.4 - Account Dropdown Menu UI Enhancement
+**Release Date**: October 2, 2025
+
+### UI Improvements
+- Replaced separate account name and sign-out button with a clean dropdown menu
+- Account menu now displays from a profile icon in the navbar
+- Dropdown shows user's full name, email, and sign-out option
+- Consistent implementation across dashboard and projects pages
+
+### Features Added
+- **Account Dropdown Menu**:
+  - Profile icon with gradient background (primary to accent)
+  - Dropdown menu triggered by clicking the profile icon
+  - Shows user's full name and email in the header
+  - Sign out option with icon
+  - Improved navbar cleanliness and space efficiency
+
+### Files Modified
+- `/apps/web/app/dashboard/page.tsx`: Added dropdown menu for account management
+- `/apps/web/app/projects/page.tsx`: Added dropdown menu for account management
+
+---
+
+## Version 1.2.3 - Dashboard Skip Navigation Fix
+**Release Date**: October 2, 2025
+
+### Bug Fixes
+- Removed SkipNavigation component from dashboard page that was causing UI display issues
+- Dashboard now displays correctly without requiring `#main-content` hash in URL
+- Maintained accessibility by keeping `id="main-content"` on main element
+
+### Files Modified
+- `/apps/web/app/dashboard/page.tsx`: Removed SkipNavigation import and component usage
+
+---
+
+## Version 1.2.2 - Split-Screen Authentication Design
+**Release Date**: October 2, 2025
+
+### Major Changes
+- Implemented modern split-screen layout for login and signup pages
+- Added visual imagery to enhance user experience and brand identity
+- Refined layout with 50-50 split and optimized form sizing
+- Removed branding elements for cleaner, more focused design
+
+### Features Added
+
+#### Login Page (`/app/login/page.tsx`)
+- **Split-Screen Layout**:
+  - Left panel (50% width): Contains the authentication form with gradient background
+  - Right panel (50% width): Displays brand illustration from `/login-page.jpg`
+  - Form centered within left panel with compact max-width
+  - Smooth fade-in animations for both panels
+  
+- **Viewport Optimization**:
+  - Fixed height (`h-screen`) prevents page scrolling
+  - Image uses `object-cover` to fill frame while cropping as needed
+  - Left panel scrollable (`overflow-y-auto`) for form content if needed
+  - Ensures no horizontal or vertical overflow on any screen size
+  
+- **Form Refinements**:
+  - Compact form design with `max-w-md` width constraint
+  - Reduced input heights to `h-11` (44px) for tighter spacing
+  - Form field spacing reduced to `space-y-3` for vertical compactness
+  - Label font size set to `text-sm` (14px) maintaining readability
+  - Button height reduced to `h-11` matching input fields
+
+- **Typography**:
+  - Page title: 18px (`text-lg`)
+  - Description text: 14px (`text-sm`)
+  - Form labels: 14px (`text-sm`)
+  - All text sizes kept at or above 14px for accessibility
+  
+- **Responsive Design**:
+  - Desktop (lg+): Side-by-side split-screen layout
+  - Mobile/Tablet: Stacked layout with form on top, image hidden
+  - Form maintains full functionality across all screen sizes
+
+#### Signup Page (`/app/signup/page.tsx`)
+- **Split-Screen Layout**:
+  - Consistent 50-50 split matching login page design
+  - Same brand illustration on right panel
+  - Form optimized for left panel display with identical styling
+  
+- **Form Optimization**:
+  - All input fields reduced to `h-11` for consistency
+  - Compact spacing with `space-y-3` between form elements
+  - Password strength indicator maintained with existing functionality
+  - Terms and conditions checkbox with proper spacing
+  
+- **Responsive Behavior**:
+  - Matches login page responsiveness
+  - Gracefully adapts to smaller screens
+
+### UI/UX Improvements
+- **Visual Hierarchy**:
+  - Removed FuckDB branding from card header for cleaner appearance
+  - Form remains the primary focus on the left
+  - Brand image provides visual interest without distraction
+  - Blue gradient background on right panel complements brand colors
+  
+- **Card Refinements**:
+  - Reduced header spacing (`space-y-1`) for tighter layout
+  - Header bottom padding set to `pb-4`
+  - Content top padding removed (`pt-0`) to reduce vertical space
+  - Bottom margin reduced to `mt-4` for navigation links
+  
+- **Image Handling**:
+  - Uses `object-cover` to fill entire right panel
+  - Image cropped intelligently to maintain focal point
+  - No letterboxing or whitespace around image
+  - Overflow hidden to prevent scrolling
+  - White background (#FFFFFF) behind image for smooth loading experience
+  
+- **Layout Consistency**:
+  - Both login and signup pages share identical layout structure
+  - All existing form elements, validation, and functionality preserved
+  - Current gradient backgrounds and card styling maintained
+  - Compact, centered design maximizes whitespace
+
+### Technical Implementation
+- Responsive flexbox layout with `flex-col lg:flex-row`
+- Fixed viewport height with `h-screen` and `overflow-hidden`
+- Tailwind CSS utility classes for precise width and spacing control
+- Framer Motion animations for smooth transitions
+- Hidden image panel on mobile (`hidden lg:flex`) for performance
+- Left panel scrollable for longer forms on smaller viewports
+
+## Version 1.2.1 - Authentication Page Refinement
+**Release Date**: October 2, 2025
+
+### Changes
+- Removed social authentication (OAuth) buttons for simpler authentication flow
+- Streamlined login and signup pages to focus on email/password authentication
+- Cleaner, more focused user experience
+
+## Version 1.2 - Complete Authentication Page Redesign
+**Release Date**: October 2, 2025
+
+### Major Changes
+- Complete redesign of login and signup pages following modern UX patterns
+- Removed tab navigation in favor of cleaner, single-purpose pages
+- Enhanced visual hierarchy with larger headings and clearer descriptions
+- Improved form accessibility and user experience
+
+### Features Added
+
+#### Login Page Redesign (`/app/login/page.tsx`)
+- **New Layout**:
+  - Larger heading: "Welcome Back" (30px/text-3xl)
+  - Clear subtitle: "Enter your email and password to access your account."
+  - Clean, icon-free input fields for better visual clarity
+  - "Remember Me" checkbox with "Forgot Your Password?" link
+  - "Log In" button (matching project standards)
+  
+- **Improved Navigation**:
+  - "Don't Have An Account? Register Now." at bottom
+  - Bold "Register Now" link for clear call-to-action
+  - Direct navigation to signup page
+
+#### Signup Page Redesign (`/app/signup/page.tsx`)
+- **New Layout**:
+  - Larger heading: "Create Account" (30px/text-3xl)
+  - Clear subtitle: "Enter your details to get started with your account."
+  - Clean form with Full Name, Email, Password, and Confirm Password
+  - Maintained password strength indicator
+  - Terms and Conditions checkbox
+  
+- **Improved Navigation**:
+  - "Already Have An Account? Login Now." at bottom
+  - Bold "Login Now" link for clear call-to-action
+  - Direct navigation to login page
+
+### UI/UX Improvements
+- **Form Fields**:
+  - Removed icons from input fields for cleaner appearance
+  - Increased input height to h-12 (48px) for better touch targets
+  - Updated placeholders to be more realistic (e.g., "sellostore@company.com")
+  - Larger, more readable labels (text-base font-medium)
+  
+- **Visual Hierarchy**:
+  - Headings now use text-3xl (30px) for prominence
+  - Descriptions use text-base for readability
+  - Consistent spacing throughout the form
+  
+- **Accessibility**:
+  - Proper ARIA labels maintained
+  - Better keyboard navigation
+  - Clear focus states on all interactive elements
+  - Improved screen reader experience
+
+### Technical Details
+- Removed unused Tabs component from authentication pages
+- Removed icon imports (Mail, Lock, User) from input fields
+- Added Checkbox and Label imports for new functionality
+- Maintained all existing form validation and error handling
+- Preserved loading states and animations
+
+### Files Modified
+- `/apps/web/app/login/page.tsx` - Complete redesign
+- `/apps/web/app/signup/page.tsx` - Complete redesign
+- `/Version.md` - Updated version history
+
+## Version 1.1 - UI Standardization and Button Styling
+**Release Date**: October 2, 2025
+
+### Major Changes
+- Standardized button styling across the entire application
+- Optimized button font size to 16px for better readability and visual balance
+- Established consistent UI standards for all interactive elements
+
+### Features Added
+- **UI Standards Document**: Created `UI_STANDARDS.md` with comprehensive button styling guidelines
+- **Button Component Updates**:
+  - Updated base Button component to use `text-base` (16px) font size
+  - All buttons now use `size="lg"` and `rounded-lg` for consistency
+  - Implemented `inline-flex items-center` pattern for proper alignment
+
+### UI Improvements
+- **Home Page** (`/app/page.tsx`):
+  - Updated navbar buttons to match hero section styling
+  - Fixed CTA button width to fit content naturally
+  - Ensured all buttons have smooth rounded corners (`rounded-lg`)
+  - Improved text and icon alignment in all buttons
+  - Added proper flex properties for visual consistency
+
+- **Login Page** (`/app/login/page.tsx`):
+  - Updated submit button from `size="xl"` to `size="lg"`
+  - Added `rounded-lg` for consistent corner styling
+  - Button now follows project-wide standards
+  - Increased "Welcome back" heading to 20px for better visual hierarchy
+  - Redesigned tab navigation as segmented control with clear active state
+  - Active tab now has white background with shadow for better UX
+  - Inactive tab uses muted color with smooth hover transition
+
+- **Signup Page** (`/app/signup/page.tsx`):
+  - Updated submit button from `size="xl"` to `size="lg"`
+  - Added `rounded-lg` for consistent corner styling
+  - Maintains full width for form layout
+  - Button now follows project-wide standards
+  - Increased "Create account" heading to 20px for better visual hierarchy
+  - Redesigned tab navigation as segmented control with clear active state
+  - Active tab now has white background with shadow for better UX
+  - Inactive tab uses muted color with smooth hover transition
+
+### Technical Details
+- Modified button base classes in `/packages/ui/src/button.tsx`
+- Changed default font size from `text-sm` (14px) to `text-base` (16px)
+- Established standard button pattern with `inline-flex items-center`
+- Removed arbitrary minimum width constraints for natural button sizing
+- 16px font size provides optimal balance between readability and visual hierarchy
+
+### Files Modified
+- `/packages/ui/src/button.tsx` - Updated base font size
+- `/apps/web/app/page.tsx` - Standardized all button implementations
+- `/apps/web/app/login/page.tsx` - Applied standard button styling
+- `/apps/web/app/signup/page.tsx` - Applied standard button styling
+- `/UI_STANDARDS.md` - New file documenting UI standards
+
 ## Version 1.0 - Initial Authentication System
 **Release Date**: September 27, 2025
 
