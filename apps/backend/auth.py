@@ -5,7 +5,7 @@ import os, requests
 from dotenv import load_dotenv
 
 # Load environment variables
-load_dotenv(".env")
+load_dotenv(".env.local")
 
 # Environment configuration
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development")

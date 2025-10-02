@@ -14,7 +14,7 @@
 /coverage
 
 # next.js
-/.next/
+.next/
 /out/
 
 # production
@@ -36,6 +36,23 @@ yarn-error.log*
 # vercel
 .vercel
 
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+#AI Agent
+.cursorignore
+.cursor/
+.cursor/mcp.json
+.cursor/mcp.json
+CLAUDE.md
+WARP.md
+ai_agent.md
+GEMINI.md
