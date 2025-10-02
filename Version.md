@@ -1,5 +1,54 @@
 # Version History
 
+## Version 1.2.16 - Display Project Name in Schema Explorer
+**Release Date**: October 2, 2025
+
+### User Experience Enhancement
+- Replaced generic "Schema Explorer" heading with the actual project name
+- Users can now immediately identify which project they are working on
+- Project name is fetched dynamically from the API
+- Shows "Loading..." placeholder while the project name is being fetched
+
+### Technical Details
+- Added `projectName` state to store the project name
+- Implemented `loadProjectDetails()` function to fetch project information from `/api/v1/projects/{projectId}`
+- Integrated project details loading into the initialization flow
+- Updated the left sidebar header to display the project name instead of "Schema Explorer"
+
+### Impact
+- Improved context awareness for users working with multiple projects
+- Better user experience when switching between projects
+- Makes the interface more personalized and informative
+
+### Files Modified
+- `/apps/web/app/projects/[id]/explorer/page.tsx`: Added project name state, fetch logic, and updated UI to display project name
+
+---
+
+## Version 1.2.15 - Auto-Navigate to Explorer on Project Creation
+**Release Date**: October 2, 2025
+
+### User Experience Enhancement
+- Implemented automatic navigation to the Schema Explorer when a new project is created
+- Users are now immediately taken to the explorer page after successfully creating a project
+- Eliminates the need for users to manually click on the newly created project
+- Provides a seamless onboarding experience for new projects
+
+### Technical Details
+- Added `router.push()` call in the `handleCreateProject()` success handler
+- Navigation occurs after project state updates and dialog closes
+- URL format: `/projects/{project.id}/explorer`
+
+### Impact
+- Improved user workflow for project creation
+- Reduces friction in getting started with a new project
+- Better onboarding experience
+
+### Files Modified
+- `/apps/web/app/projects/page.tsx`: Added automatic navigation to explorer after project creation
+
+---
+
 ## Version 1.2.14 - Schema Explorer API Response Bug Fix
 **Release Date**: October 2, 2025
 

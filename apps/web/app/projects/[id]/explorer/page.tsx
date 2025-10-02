@@ -77,6 +77,7 @@ export default function SchemaExplorerPage() {
 
   // State management
   const [dictionary, setDictionary] = useState<Dictionary | null>(null)
+  const [projectName, setProjectName] = useState<string>("")
   const [selectedSchema, setSelectedSchema] = useState<string>("public")
   const [selectedTable, setSelectedTable] = useState<string | null>(null)
   const [selectedColumn, setSelectedColumn] = useState<string | null>(null)
@@ -97,6 +98,7 @@ export default function SchemaExplorerPage() {
           router.push('/login');
           return;
         }
+        await loadProjectDetails();
         await loadDictionary();
       } catch (error) {
         console.error('Error checking authentication:', error);
@@ -106,6 +108,17 @@ export default function SchemaExplorerPage() {
 
     checkAuthAndLoad();
   }, [projectId])
+
+  const loadProjectDetails = async () => {
+    try {
+      const response = await apiClient.get<{ project: { id: string; name: string; description?: string } }>(`/api/v1/projects/${projectId}`)
+      if (response.project?.name) {
+        setProjectName(response.project.name)
+      }
+    } catch (error) {
+      console.error("Error loading project details:", error)
+    }
+  }
 
   const loadDictionary = async () => {
     try {
@@ -268,7 +281,7 @@ export default function SchemaExplorerPage() {
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
             <div className="px-2 flex items-center justify-between">
-              <h1 className="text-base font-semibold">Schema Explorer</h1>
+              <h1 className="text-base font-semibold">{projectName || "Loading..."}</h1>
               <Badge variant="secondary" className="text-xs" aria-label={`Version ${dictionary?.version || 1}`}>V{dictionary?.version || 1}</Badge>
             </div>
           </div>
