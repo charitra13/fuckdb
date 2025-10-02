@@ -31,11 +31,18 @@ router = APIRouter()
 # =============================
 def get_user_supabase(request: Request) -> Any:
     """Get authenticated Supabase client from request."""
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
+    # First try to get token from cookie (web app)
+    token = request.cookies.get("session")
+    
+    # If not in cookie, try Authorization header (API clients)
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header.replace("Bearer ", "")
+    
+    if not token:
         raise HTTPException(status_code=401, detail="Invalid authorization header")
     
-    token = auth_header.replace("Bearer ", "")
     return get_authenticated_supabase(token)
 
 
@@ -94,7 +101,7 @@ async def list_tables(
         
         # Get dictionary from MongoDB
         mongodb = get_mongodb()
-        if not mongodb:
+        if mongodb is None:
             raise DatabaseError("MongoDB connection not available")
         
         dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(mongo_id)})
@@ -148,7 +155,7 @@ async def create_table(
         
         # Get dictionary from MongoDB
         mongodb = get_mongodb()
-        if not mongodb:
+        if mongodb is None:
             raise DatabaseError("MongoDB connection not available")
         
         dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(mongo_id)})
@@ -252,7 +259,7 @@ async def update_table(
         
         # Get dictionary from MongoDB
         mongodb = get_mongodb()
-        if not mongodb:
+        if mongodb is None:
             raise DatabaseError("MongoDB connection not available")
         
         dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(mongo_id)})
@@ -342,7 +349,7 @@ async def delete_table(
         
         # Get dictionary from MongoDB
         mongodb = get_mongodb()
-        if not mongodb:
+        if mongodb is None:
             raise DatabaseError("MongoDB connection not available")
         
         dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(mongo_id)})
@@ -432,7 +439,7 @@ async def get_table(
         
         # Get dictionary from MongoDB
         mongodb = get_mongodb()
-        if not mongodb:
+        if mongodb is None:
             raise DatabaseError("MongoDB connection not available")
         
         dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(mongo_id)})

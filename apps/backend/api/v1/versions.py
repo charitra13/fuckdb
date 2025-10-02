@@ -38,11 +38,18 @@ router = APIRouter()
 # =============================
 def get_user_supabase(request: Request) -> Any:
     """Get authenticated Supabase client from request."""
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
+    # First try to get token from cookie (web app)
+    token = request.cookies.get("session")
+    
+    # If not in cookie, try Authorization header (API clients)
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header.replace("Bearer ", "")
+    
+    if not token:
         raise HTTPException(status_code=401, detail="Invalid authorization header")
     
-    token = auth_header.replace("Bearer ", "")
     return get_authenticated_supabase(token)
 
 
@@ -155,7 +162,7 @@ async def create_version(
         
         # Get MongoDB instance
         mongodb = get_mongodb()
-        if not mongodb:
+        if mongodb is None:
             raise DatabaseError("MongoDB connection not available")
         
         # Get next version number
@@ -292,7 +299,7 @@ async def get_latest_version(
         
         # Get dictionary from MongoDB
         mongodb = get_mongodb()
-        if not mongodb:
+        if mongodb is None:
             raise DatabaseError("MongoDB connection not available")
         
         dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(latest.data["mongo_id"])})
@@ -350,7 +357,7 @@ async def get_specific_version(
         
         # Get dictionary from MongoDB
         mongodb = get_mongodb()
-        if not mongodb:
+        if mongodb is None:
             raise DatabaseError("MongoDB connection not available")
         
         dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(version_data.data["mongo_id"])})
@@ -512,7 +519,7 @@ async def delete_version(
         
         # Delete from MongoDB
         mongodb = get_mongodb()
-        if mongodb:
+        if mongodb is not None:
             mongodb.dictionaries.delete_one({"_id": ObjectId(version_to_delete["mongo_id"])})
         
         # Delete from Supabase

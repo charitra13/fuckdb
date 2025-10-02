@@ -7,15 +7,122 @@ from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
+from bson import ObjectId
+from pymongo.errors import PyMongoError
 from core.config import settings
-from core.db import supabase
+from core.db import supabase, get_mongodb
 from core.security import get_current_user, get_user_id
 from core.logger import get_logger
+from models.dictionary import Schema, Table, Column, TableType, ColumnKey
 
 logger = get_logger(__name__)
 
 router = APIRouter()
+
+
+# =============================
+# Helper Functions
+# =============================
+def create_initial_dictionary(project_id: str, user_id: str) -> Optional[str]:
+    """
+    Create an initial dictionary version for a new project.
+    Returns the mongo_id of the created dictionary.
+    """
+    try:
+        # Get MongoDB instance
+        mongodb = get_mongodb()
+        if mongodb is None:
+            logger.error("MongoDB connection not available for dictionary creation")
+            return None
+        
+        # Create default schema structure
+        sample_table = Table(
+            name="sample_table",
+            schema_name="public",
+            table_type=TableType.DIMENSION,
+            description="Sample table - you can modify or delete this",
+            columns=[
+                Column(
+                    name="id",
+                    data_type="bigint",
+                    key=ColumnKey.PRIMARY,
+                    nullable=False,
+                    description="Primary key"
+                ),
+                Column(
+                    name="name",
+                    data_type="varchar",
+                    length=255,
+                    nullable=True,
+                    description="Name field"
+                ),
+                Column(
+                    name="created_at",
+                    data_type="timestamp",
+                    nullable=False,
+                    default_value="CURRENT_TIMESTAMP",
+                    description="Record creation timestamp"
+                )
+            ]
+        )
+        
+        default_schema = Schema(
+            name="public",
+            description="Default public schema",
+            tables=[sample_table]
+        )
+        
+        # Create dictionary document
+        dictionary_doc = {
+            "project_id": project_id,
+            "version": 1,
+            "name": "Initial Version",
+            "description": "Automatically created initial version",
+            "schemas": [default_schema.model_dump()],
+            "relationships": [],
+            "erd": {
+                "nodes": [],
+                "edges": [],
+                "zoom": 1.0,
+                "pan_x": 0,
+                "pan_y": 0
+            },
+            "metadata": {},
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow(),
+            "created_by": user_id
+        }
+        
+        # Insert into MongoDB
+        mongo_result = mongodb.dictionaries.insert_one(dictionary_doc)
+        mongo_id = str(mongo_result.inserted_id)
+        
+        # Create version metadata in Supabase
+        version_metadata = {
+            "id": str(uuid4()),
+            "project_id": project_id,
+            "version": 1,
+            "mongo_id": mongo_id,
+            "name": "Initial Version",
+            "description": "Automatically created initial version",
+            "is_latest": True,
+            "metadata": {},
+            "created_at": datetime.utcnow().isoformat(),
+            "created_by": user_id
+        }
+        
+        supabase.table("dictionary_versions").insert(version_metadata).execute()
+        
+        logger.info(f"Initial dictionary created for project {project_id}")
+        return mongo_id
+        
+    except PyMongoError as e:
+        logger.error(f"MongoDB error creating initial dictionary: {e}")
+        return None
+    except Exception as e:
+        logger.error(f"Error creating initial dictionary: {e}")
+        return None
 
 
 # =============================
@@ -154,6 +261,13 @@ def create_project(
         created_project = response.data[0]
         
         logger.info(f"Project created: {created_project['id']} by user {user_id}")
+        
+        # Create initial dictionary for the project
+        mongo_id = create_initial_dictionary(created_project["id"], user_id)
+        if mongo_id:
+            logger.info(f"Initial dictionary created for project {created_project['id']}")
+        else:
+            logger.warning(f"Failed to create initial dictionary for project {created_project['id']}, but project was created successfully")
         
         return ProjectDetailResponse(
             status="success",

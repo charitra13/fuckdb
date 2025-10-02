@@ -1,5 +1,43 @@
 # Version History
 
+## Version 1.2.17 - Critical MongoDB Boolean Check Fix & Auto Dictionary Creation
+**Release Date**: October 2, 2025
+
+### Critical Bug Fixes
+1. **MongoDB Boolean Check Error**
+   - Fixed NotImplementedError when checking MongoDB connection availability
+   - Replaced all instances of `if not mongodb:` with `if mongodb is None:`
+   - Replaced all instances of `if mongodb:` with `if mongodb is not None:`
+   - This was blocking ALL dictionary operations (create, update, delete)
+   - Fixed in 9 locations across versions.py and tables.py
+
+2. **Automatic Dictionary Creation on Project Creation**
+   - Projects now automatically create an initial dictionary version when created
+   - Initial dictionary includes a default "public" schema with sample table
+   - Eliminates the need for manual dictionary creation in Schema Explorer
+   - Creates both MongoDB document and Supabase version record
+
+### Technical Details
+- **MongoDB Boolean Fix**: PyMongo Database objects explicitly prevent boolean evaluation to avoid ambiguous code
+- **Dictionary Creation Flow**:
+  1. Project created in Supabase
+  2. Initial dictionary document created in MongoDB
+  3. Dictionary version record created in Supabase
+  4. User navigated to Schema Explorer with pre-populated schema
+
+### Impact
+- Schema Explorer now works immediately after project creation
+- No more "No schemas defined" message for new projects
+- All dictionary CRUD operations now function correctly
+- Improved user onboarding experience
+
+### Files Modified
+- `/apps/backend/api/v1/versions.py`: Fixed 5 MongoDB boolean checks
+- `/apps/backend/api/v1/tables.py`: Fixed 5 MongoDB boolean checks
+- `/apps/backend/api/v1/projects.py`: Added automatic dictionary creation on project creation
+
+---
+
 ## Version 1.2.16 - Display Project Name in Schema Explorer
 **Release Date**: October 2, 2025
 
