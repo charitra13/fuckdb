@@ -282,6 +282,30 @@ export const projectsApi = {
   }
 };
 
+// Dictionary Versions API
+export const versionsApi = {
+  /**
+   * Get latest dictionary version for a project
+   */
+  async getLatestVersion(projectId: string): Promise<{ status: string; dictionary: any; version: any }> {
+    return apiClient.get(`/api/v1/projects/${encodeURIComponent(projectId)}/versions/latest`);
+  },
+
+  /**
+   * Create a new dictionary version
+   */
+  async createVersion(projectId: string, versionData: { name: string; description?: string }): Promise<{ status: string; dictionary: any; version: any }> {
+    return apiClient.post(`/api/v1/projects/${encodeURIComponent(projectId)}/versions`, versionData);
+  },
+
+  /**
+   * Update a dictionary version
+   */
+  async updateVersion(projectId: string, version: number, updateData: any): Promise<{ status: string }> {
+    return apiClient.put(`/api/v1/projects/${encodeURIComponent(projectId)}/versions/${version}`, updateData);
+  }
+};
+
 // Schema API (keeping for backward compatibility if needed)
 export const schemaApi = {
   /**
@@ -301,6 +325,7 @@ const api = {
   user: userApi,
   projects: projectsApi,
   schema: schemaApi,
+  versions: versionsApi,
   client: apiClient
 };
 
