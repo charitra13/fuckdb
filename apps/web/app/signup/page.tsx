@@ -6,10 +6,10 @@ import { motion } from 'framer-motion'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
-import { Eye, EyeOff, Mail, Lock, User, Check } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, User } from 'lucide-react'
 import Link from 'next/link'
 
-import { Button, Input, Card, CardContent, CardDescription, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger, Form, FormControl, FormField, FormItem, FormLabel, FormMessage, LoadingSpinner } from '@fuckdb/ui'
+import { Alert, AlertDescription, Button, Input, Card, CardContent, CardDescription, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger, Form, FormControl, FormField, FormItem, FormLabel, FormMessage, Checkbox, Label } from '@fuckdb/ui'
 import api from '@/lib/api'
 
 const signupSchema = z.object({
@@ -27,6 +27,19 @@ const signupSchema = z.object({
 })
 
 type SignupFormValues = z.infer<typeof signupSchema>
+
+// Password strength utility function
+const getPasswordStrength = (password: string): number => {
+  let score = 0
+  if (password.length >= 8) score++
+  if (/[a-z]/.test(password)) score++
+  if (/[A-Z]/.test(password)) score++
+  if (/\d/.test(password)) score++
+  if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) score++
+  return score
+}
+
+const strengthLabels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong']
 
 export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false)
@@ -52,8 +65,6 @@ export default function SignupPage() {
       const response = await api.auth.signup(data.email, data.password)
       
       if (response.status === 'success') {
-        // Note: Backend might need to be updated to handle full_name in signup
-        // For now, redirect to dashboard on successful signup
         router.push('/dashboard')
       } else {
         form.setError('root', {
@@ -72,19 +83,7 @@ export default function SignupPage() {
   }
 
   const passwordStrength = form.watch('password')
-  const getPasswordStrength = (password: string) => {
-    let score = 0
-    if (password.length >= 8) score++
-    if (/[a-z]/.test(password)) score++
-    if (/[A-Z]/.test(password)) score++
-    if (/\d/.test(password)) score++
-    if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) score++
-    return score
-  }
-
   const strength = getPasswordStrength(passwordStrength || '')
-  const strengthLabels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong']
-  const strengthColors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-blue-500', 'bg-green-500']
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-muted flex items-center justify-center p-4">
@@ -94,10 +93,10 @@ export default function SignupPage() {
         transition={{ duration: 0.5 }}
         className="w-full max-w-md"
       >
-        <Card className="border-0 shadow-2xl bg-card/80 backdrop-blur-sm">
+        <Card className="shadow-2xl">
           <CardHeader className="space-y-1 text-center">
-            <CardTitle className="text-3xl font-bold tracking-tight">Create account</CardTitle>
-            <CardDescription className="text-muted-foreground">
+            <CardTitle>Create account</CardTitle>
+            <CardDescription>
               Enter your details to get started
             </CardDescription>
           </CardHeader>
@@ -105,11 +104,11 @@ export default function SignupPage() {
             <Tabs value="signup" className="w-full">
               <TabsList className="grid w-full grid-cols-2 mb-6">
                 <Link href="/login" className="w-full">
-                  <TabsTrigger value="login" className="w-full text-sm font-medium">
+                  <TabsTrigger value="login" className="w-full">
                     Sign In
                   </TabsTrigger>
                 </Link>
-                <TabsTrigger value="signup" className="text-sm font-medium">
+                <TabsTrigger value="signup">
                   Sign Up
                 </TabsTrigger>
               </TabsList>
@@ -122,25 +121,21 @@ export default function SignupPage() {
                       name="name"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-sm font-medium">
+                          <FormLabel>
                             Full name
                           </FormLabel>
                           <FormControl>
-                            <motion.div
-                              whileFocus={{ scale: 1.02 }}
-                              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                            >
-                              <div className="relative">
-                                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                                <Input
-                                  {...field}
-                                  type="text"
-                                  placeholder="Enter your full name"
-                                  className="pl-10 h-11 bg-background/50 border-input focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all duration-200"
-                                  disabled={isLoading}
-                                />
-                              </div>
-                            </motion.div>
+                            <div className="relative">
+                              <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" aria-hidden="true" />
+                              <Input
+                                {...field}
+                                type="text"
+                                placeholder="Enter your full name"
+                                className="pl-10"
+                                disabled={isLoading}
+                                aria-label="Full name"
+                              />
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -152,25 +147,21 @@ export default function SignupPage() {
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-sm font-medium">
+                          <FormLabel>
                             Email address
                           </FormLabel>
                           <FormControl>
-                            <motion.div
-                              whileFocus={{ scale: 1.02 }}
-                              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                            >
-                              <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                                <Input
-                                  {...field}
-                                  type="email"
-                                  placeholder="Enter your email"
-                                  className="pl-10 h-11 bg-background/50 border-input focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all duration-200"
-                                  disabled={isLoading}
-                                />
-                              </div>
-                            </motion.div>
+                            <div className="relative">
+                              <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" aria-hidden="true" />
+                              <Input
+                                {...field}
+                                type="email"
+                                placeholder="Enter your email"
+                                className="pl-10"
+                                disabled={isLoading}
+                                aria-label="Email address"
+                              />
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -182,58 +173,57 @@ export default function SignupPage() {
                       name="password"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-sm font-medium">
+                          <FormLabel>
                             Password
                           </FormLabel>
                           <FormControl>
-                            <motion.div
-                              whileFocus={{ scale: 1.02 }}
-                              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                            >
-                              <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                                <Input
-                                  {...field}
-                                  type={showPassword ? 'text' : 'password'}
-                                  placeholder="Create a strong password"
-                                  className="pl-10 pr-12 h-11 bg-white/50 border-gray-200 focus:border-gray-400 focus:ring-2 focus:ring-gray-200 transition-all duration-200"
-                                  disabled={isLoading}
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => setShowPassword(!showPassword)}
-                                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                                  disabled={isLoading}
-                                >
-                                  {showPassword ? (
-                                    <EyeOff className="h-4 w-4" />
-                                  ) : (
-                                    <Eye className="h-4 w-4" />
-                                  )}
-                                </button>
-                              </div>
-                            </motion.div>
+                            <div className="relative">
+                              <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" aria-hidden="true" />
+                              <Input
+                                {...field}
+                                type={showPassword ? 'text' : 'password'}
+                                placeholder="Create a strong password"
+                                className="pl-10 pr-12"
+                                disabled={isLoading}
+                                aria-label="Password"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword(!showPassword)}
+                                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                                disabled={isLoading}
+                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                              >
+                                {showPassword ? (
+                                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                                ) : (
+                                  <Eye className="h-4 w-4" aria-hidden="true" />
+                                )}
+                              </button>
+                            </div>
                           </FormControl>
                           {passwordStrength && (
-                            <motion.div
-                              initial={{ opacity: 0, height: 0 }}
-                              animate={{ opacity: 1, height: 'auto' }}
-                              className="mt-2"
-                            >
-                              <div className="flex space-x-1 mb-1">
+                            <div className="mt-2" aria-live="polite">
+                              <div className="flex space-x-1 mb-1" role="progressbar" aria-valuenow={strength} aria-valuemin={0} aria-valuemax={5} aria-label="Password strength">
                                 {[1, 2, 3, 4, 5].map((level) => (
                                   <div
                                     key={level}
                                     className={`h-1 flex-1 rounded-full transition-all duration-300 ${
-                                      strength >= level ? strengthColors[strength - 1] : 'bg-gray-200'
+                                      strength >= level 
+                                        ? strength === 1 ? 'bg-destructive' 
+                                          : strength === 2 ? 'bg-orange-500 dark:bg-orange-600' 
+                                          : strength === 3 ? 'bg-yellow-500 dark:bg-yellow-600' 
+                                          : strength === 4 ? 'bg-blue-500 dark:bg-blue-600' 
+                                          : 'bg-green-600 dark:bg-green-700'
+                                        : 'bg-muted'
                                     }`}
                                   />
                                 ))}
                               </div>
-                              <p className="text-xs text-gray-600">
+                              <p className="text-xs text-muted-foreground">
                                 Password strength: {strengthLabels[strength - 1] || 'Very Weak'}
                               </p>
-                            </motion.div>
+                            </div>
                           )}
                           <FormMessage />
                         </FormItem>
@@ -245,37 +235,34 @@ export default function SignupPage() {
                       name="confirmPassword"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-sm font-medium text-gray-700">
+                          <FormLabel>
                             Confirm password
                           </FormLabel>
                           <FormControl>
-                            <motion.div
-                              whileFocus={{ scale: 1.02 }}
-                              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                            >
-                              <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                                <Input
-                                  {...field}
-                                  type={showConfirmPassword ? 'text' : 'password'}
-                                  placeholder="Confirm your password"
-                                  className="pl-10 pr-12 h-11 bg-white/50 border-gray-200 focus:border-gray-400 focus:ring-2 focus:ring-gray-200 transition-all duration-200"
-                                  disabled={isLoading}
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                                  disabled={isLoading}
-                                >
-                                  {showConfirmPassword ? (
-                                    <EyeOff className="h-4 w-4" />
-                                  ) : (
-                                    <Eye className="h-4 w-4" />
-                                  )}
-                                </button>
-                              </div>
-                            </motion.div>
+                            <div className="relative">
+                              <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" aria-hidden="true" />
+                              <Input
+                                {...field}
+                                type={showConfirmPassword ? 'text' : 'password'}
+                                placeholder="Confirm your password"
+                                className="pl-10 pr-12"
+                                disabled={isLoading}
+                                aria-label="Confirm password"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                                disabled={isLoading}
+                                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                              >
+                                {showConfirmPassword ? (
+                                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                                ) : (
+                                  <Eye className="h-4 w-4" aria-hidden="true" />
+                                )}
+                              </button>
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -286,46 +273,22 @@ export default function SignupPage() {
                       control={form.control}
                       name="acceptTerms"
                       render={({ field }) => (
-                        <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0">
                           <FormControl>
-                            <motion.div
-                              whileTap={{ scale: 0.95 }}
-                              className="relative"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={field.value}
-                                onChange={field.onChange}
-                                className="sr-only"
-                                disabled={isLoading}
-                              />
-                              <div
-                                className={`w-5 h-5 border-2 rounded cursor-pointer transition-all duration-200 flex items-center justify-center ${
-                                  field.value
-                                    ? 'bg-gray-900 border-gray-900'
-                                    : 'border-gray-300 hover:border-gray-400'
-                                }`}
-                                onClick={() => field.onChange(!field.value)}
-                              >
-                                {field.value && (
-                                  <motion.div
-                                    initial={{ scale: 0 }}
-                                    animate={{ scale: 1 }}
-                                    transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                                  >
-                                    <Check className="w-3 h-3 text-white" />
-                                  </motion.div>
-                                )}
-                              </div>
-                            </motion.div>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              disabled={isLoading}
+                              aria-label="Accept terms and conditions"
+                            />
                           </FormControl>
                           <div className="space-y-1 leading-none">
-                            <FormLabel className="text-sm text-gray-700 cursor-pointer">
+                            <Label htmlFor="acceptTerms" className="text-sm cursor-pointer">
                               I agree to the{' '}
-                              <Link href="/terms" className="text-gray-900 hover:underline font-medium">
+                              <Link href="/terms" className="text-foreground underline hover:no-underline font-medium">
                                 Terms and Conditions
                               </Link>
-                            </FormLabel>
+                            </Label>
                             <FormMessage />
                           </div>
                         </FormItem>
@@ -336,36 +299,24 @@ export default function SignupPage() {
                       <motion.div
                         initial={{ opacity: 0, y: -10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"
                       >
-                        {form.formState.errors.root.message}
+                        <Alert variant="destructive">
+                          <AlertDescription>
+                            {form.formState.errors.root.message}
+                          </AlertDescription>
+                        </Alert>
                       </motion.div>
                     )}
 
-                    <motion.div
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
+                    <Button
+                      type="submit"
+                      size="xl"
+                      className="w-full"
+                      loading={isLoading}
+                      loadingText="Creating account..."
                     >
-                      <Button
-                        type="submit"
-                        className="w-full h-11 bg-gray-900 hover:bg-gray-800 text-white font-medium transition-all duration-200 shadow-lg hover:shadow-xl"
-                        disabled={isLoading}
-                      >
-                        {isLoading ? (
-                          <div className="flex items-center gap-2">
-                            <motion.div
-                              animate={{ rotate: 360 }}
-                              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                            >
-                              <Loader2 className="h-4 w-4" />
-                            </motion.div>
-                            Creating account...
-                          </div>
-                        ) : (
-                          'Create Account'
-                        )}
-                      </Button>
-                    </motion.div>
+                      Create Account
+                    </Button>
                   </form>
                 </Form>
               </TabsContent>

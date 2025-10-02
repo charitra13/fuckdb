@@ -31,14 +31,12 @@ export default function DashboardPage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch user profile and projects count in parallel
         const [profileResponse, projectsResponse] = await Promise.all([
           api.user.getProfile(),
           api.projects.getProjects()
         ])
         
         if (profileResponse.status === 'success' && profileResponse.profile) {
-          // Convert backend profile format to frontend User format
           const userProfile: User = {
             id: profileResponse.profile.id,
             email: profileResponse.profile.email,
@@ -57,7 +55,6 @@ export default function DashboardPage() {
           router.push('/login')
         }
 
-        // Set project count
         if (projectsResponse.status === 'success' && projectsResponse.projects) {
           setProjectCount(projectsResponse.projects.length)
         }
@@ -70,9 +67,6 @@ export default function DashboardPage() {
     }
 
     fetchData()
-
-    // Note: Real-time auth state changes are now handled by cookie-based session
-    // We could implement periodic checks or WebSocket connections if needed
   }, [router])
 
   const handleSignOut = async () => {
@@ -82,7 +76,6 @@ export default function DashboardPage() {
       router.push('/login')
     } catch (error) {
       console.error('Error signing out:', error)
-      // Even if API call fails, clear local state and redirect
       setUser(null)
       router.push('/login')
     }
@@ -99,7 +92,7 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-muted">
       <SkipNavigation />
-      {/* Header */}
+      
       <header className="bg-card/80 backdrop-blur-sm border-b sticky top-0 z-50" role="banner">
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
           <div className="flex justify-between items-center py-4">
@@ -112,7 +105,7 @@ export default function DashboardPage() {
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-2">
                 <User className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                <span className="text-sm">
+                <span className="text-sm truncate max-w-[150px]" title={user?.user_metadata?.full_name || user?.email || 'User'}>
                   {user?.user_metadata?.full_name || user?.email || 'User'}
                 </span>
               </div>
@@ -131,7 +124,6 @@ export default function DashboardPage() {
         </nav>
       </header>
 
-      {/* Main Content */}
       <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" role="main">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -139,23 +131,21 @@ export default function DashboardPage() {
           transition={{ duration: 0.5 }}
           className="space-y-6"
         >
-          {/* Welcome Section */}
           <section className="text-center py-12" aria-labelledby="welcome-heading">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1, duration: 0.5 }}
             >
-              <h2 id="welcome-heading" className="text-4xl font-bold mb-4">
+              <h2 id="welcome-heading" className="mb-4">
                 Welcome back, {getFirstName(user?.full_name)}!
               </h2>
-              <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
+              <p className="text-lead max-w-2xl mx-auto">
                 You have successfully signed in to your account. This is your dashboard where you can manage your data and settings.
               </p>
             </motion.div>
           </section>
 
-          {/* Dashboard Cards */}
           <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" aria-label="Dashboard statistics">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -163,7 +153,7 @@ export default function DashboardPage() {
               transition={{ delay: 0.2, duration: 0.5 }}
             >
               <Card 
-                className="border-0 shadow-lg bg-card/80 backdrop-blur-sm hover:shadow-xl transition-all duration-300 cursor-pointer group" 
+                className="cursor-pointer transition-shadow hover:shadow-xl group" 
                 onClick={() => router.push('/projects')}
                 role="link"
                 tabIndex={0}
@@ -175,12 +165,12 @@ export default function DashboardPage() {
                   <FolderOpen className="h-4 w-4 text-muted-foreground group-hover:text-accent transition-colors" aria-hidden="true" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors">{projectCount}</div>
+                  <div className="text-2xl font-bold group-hover:text-primary transition-colors">{projectCount}</div>
                   <p className="text-xs text-muted-foreground">
                     {projectCount === 1 ? 'Active project' : 'Active projects'}
                   </p>
                   <div className="mt-4">
-                    <Button variant="outline" size="sm" className="w-full group-hover:bg-blue-50 group-hover:border-blue-200 group-hover:text-blue-600 transition-colors">
+                    <Button variant="outline" size="sm" className="w-full group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
                       View Projects
                     </Button>
                   </div>
@@ -193,26 +183,28 @@ export default function DashboardPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.25, duration: 0.5 }}
             >
-              <Card className="border-0 shadow-lg bg-white/80 backdrop-blur-sm hover:shadow-xl transition-all duration-300">
+              <Card className="transition-shadow hover:shadow-xl">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Account Info</CardTitle>
-                  <User className="h-4 w-4 text-muted-foreground" />
+                  <User className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-gray-900">Profile</div>
+                  <div className="text-2xl font-bold">Profile</div>
                   <p className="text-xs text-muted-foreground">
                     Manage your account settings
                   </p>
                   <div className="mt-4 space-y-2">
-                    <p className="text-sm text-gray-600">
-                      <span className="font-medium">Email:</span> {user?.email}
+                    <p className="text-sm text-muted-foreground">
+                      <span className="font-medium text-foreground">Email:</span> {user?.email}
                     </p>
-                    <p className="text-sm text-gray-600">
-                      <span className="font-medium">Name:</span> {user?.full_name || 'Not set'}
+                    <p className="text-sm text-muted-foreground">
+                      <span className="font-medium text-foreground">Name:</span> {user?.full_name || 'Not set'}
                     </p>
-                    <p className="text-sm text-gray-600">
-                      <span className="font-medium">Joined:</span> {user?.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}
-                    </p>
+                    {user?.created_at && (
+                      <p className="text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">Joined:</span> {new Date(user.created_at).toLocaleDateString()}
+                      </p>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -223,18 +215,18 @@ export default function DashboardPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3, duration: 0.5 }}
             >
-              <Card className="border-0 shadow-lg bg-white/80 backdrop-blur-sm hover:shadow-xl transition-all duration-300">
+              <Card className="transition-shadow hover:shadow-xl">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Analytics</CardTitle>
-                  <BarChart3 className="h-4 w-4 text-muted-foreground" />
+                  <BarChart3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-gray-900">0</div>
+                  <div className="text-2xl font-bold">0</div>
                   <p className="text-xs text-muted-foreground">
                     Total activities this month
                   </p>
                   <div className="mt-4">
-                    <p className="text-sm text-gray-600">
+                    <p className="text-sm text-muted-foreground">
                       Your activity data will appear here once you start using the platform.
                     </p>
                   </div>
@@ -247,13 +239,13 @@ export default function DashboardPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.4, duration: 0.5 }}
             >
-              <Card className="border-0 shadow-lg bg-white/80 backdrop-blur-sm hover:shadow-xl transition-all duration-300">
+              <Card className="transition-shadow hover:shadow-xl">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Settings</CardTitle>
-                  <Settings className="h-4 w-4 text-muted-foreground" />
+                  <Settings className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-gray-900">Configure</div>
+                  <div className="text-2xl font-bold">Configure</div>
                   <p className="text-xs text-muted-foreground">
                     Customize your experience
                   </p>
@@ -267,33 +259,32 @@ export default function DashboardPage() {
             </motion.div>
           </section>
 
-          {/* Getting Started Section */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.5, duration: 0.5 }}
           >
-            <Card className="border-0 shadow-lg bg-white/80 backdrop-blur-sm">
+            <Card>
               <CardHeader>
-                <CardTitle className="text-xl font-bold text-gray-900">Getting Started</CardTitle>
+                <CardTitle>Getting Started</CardTitle>
                 <CardDescription>
                   Here are some things you can do to get the most out of your account
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 border border-gray-200 rounded-lg bg-gray-50/50">
-                    <h4 className="font-medium text-gray-900 mb-2">Complete your profile</h4>
-                    <p className="text-sm text-gray-600 mb-3">
+                  <div className="p-4 rounded-lg bg-muted/50 border">
+                    <h4 className="font-medium mb-2">Complete your profile</h4>
+                    <p className="text-sm text-muted-foreground mb-3">
                       Add more information to your profile to personalize your experience.
                     </p>
                     <Button variant="outline" size="sm">
                       Update Profile
                     </Button>
                   </div>
-                  <div className="p-4 border border-gray-200 rounded-lg bg-gray-50/50">
-                    <h4 className="font-medium text-gray-900 mb-2">Explore features</h4>
-                    <p className="text-sm text-gray-600 mb-3">
+                  <div className="p-4 rounded-lg bg-muted/50 border">
+                    <h4 className="font-medium mb-2">Explore features</h4>
+                    <p className="text-sm text-muted-foreground mb-3">
                       Discover all the tools and features available in your dashboard.
                     </p>
                     <Button variant="outline" size="sm">

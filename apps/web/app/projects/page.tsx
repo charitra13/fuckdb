@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Search, Plus, User, LogOut, FolderOpen, Calendar } from 'lucide-react'
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, Label, Textarea } from '@fuckdb/ui'
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, Label, Textarea, LoadingSpinner, SkipNavigation, Alert, AlertDescription } from '@fuckdb/ui'
 import api, { getFirstName } from '@/lib/api'
 
 interface Project {
@@ -37,7 +37,6 @@ export default function ProjectsPage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch user profile and projects in parallel
         const [profileResponse, projectsResponse] = await Promise.all([
           api.user.getProfile(),
           api.projects.getProjects()
@@ -66,7 +65,6 @@ export default function ProjectsPage() {
   }, [router])
 
   useEffect(() => {
-    // Filter projects based on search query
     if (!searchQuery.trim()) {
       setFilteredProjects(projects)
     } else {
@@ -85,7 +83,6 @@ export default function ProjectsPage() {
       router.push('/login')
     } catch (error) {
       console.error('Error signing out:', error)
-      // Even if API call fails, clear local state and redirect
       setUser(null)
       router.push('/login')
     }
@@ -98,7 +95,6 @@ export default function ProjectsPage() {
   }
 
   const handleCreateProject = async () => {
-    // Validate form
     if (!formData.name.trim()) {
       setFormError('Project name is required')
       return
@@ -124,12 +120,10 @@ export default function ProjectsPage() {
       )
 
       if (response.status === 'success' && response.project) {
-        // Add new project to the beginning of the list
         const newProject = response.project
         setProjects([newProject, ...projects])
         setFilteredProjects([newProject, ...filteredProjects])
         
-        // Close dialog and reset form
         setIsDialogOpen(false)
         setFormData({ name: '', description: '' })
       }
@@ -151,35 +145,33 @@ export default function ProjectsPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-gray-50 to-gray-100 flex items-center justify-center">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-        >
-          <div className="w-8 h-8 border-2 border-gray-300 border-t-gray-900 rounded-full" />
-        </motion.div>
+      <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-muted flex items-center justify-center" role="status" aria-label="Loading projects">
+        <LoadingSpinner size="lg" label="Loading projects..." />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-gray-50 to-gray-100">
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-sm border-b border-gray-200 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-muted">
+      <SkipNavigation />
+      
+      <header className="bg-card/80 backdrop-blur-sm border-b sticky top-0 z-50" role="banner">
+        <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
           <div className="flex justify-between items-center py-4">
             <div className="flex items-center space-x-4">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-purple-600 rounded-xl flex items-center justify-center">
-                <span className="text-white font-bold text-lg">U</span>
+              <div className="w-10 h-10 bg-gradient-to-br from-primary to-accent rounded-xl flex items-center justify-center" aria-hidden="true">
+                <span className="text-primary-foreground font-bold text-lg">
+                  {user?.full_name ? user.full_name.charAt(0).toUpperCase() : 'U'}
+                </span>
               </div>
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-2xl font-bold">
                 {getFirstName(user?.full_name)}'s Projects
               </h1>
             </div>
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-2">
-                <User className="w-4 h-4 text-gray-600" />
-                <span className="text-sm text-gray-700">
+                <User className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                <span className="text-sm truncate max-w-[150px]" title={user?.full_name || user?.email || 'User'}>
                   {user?.full_name || user?.email || 'User'}
                 </span>
               </div>
@@ -188,40 +180,40 @@ export default function ProjectsPage() {
                 variant="outline"
                 size="sm"
                 className="flex items-center space-x-2"
+                aria-label="Sign out of your account"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4" aria-hidden="true" />
                 <span>Sign Out</span>
               </Button>
             </div>
           </div>
-        </div>
+        </nav>
       </header>
 
-      {/* Search and Actions Bar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" aria-hidden="true" />
             <Input
               type="text"
               placeholder="Search projects..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 bg-white/80 backdrop-blur-sm border-gray-200"
+              className="pl-10"
+              aria-label="Search projects"
             />
           </div>
           <Button 
             onClick={handleNewProject}
-            className="bg-blue-600 hover:bg-blue-700 text-white flex items-center space-x-2"
+            className="flex items-center space-x-2"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             <span>New project</span>
           </Button>
         </div>
       </div>
 
-      {/* Projects Grid */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12" id="main-content" role="main">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -234,11 +226,11 @@ export default function ProjectsPage() {
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.1, duration: 0.5 }}
               >
-                <FolderOpen className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                <FolderOpen className="mx-auto h-12 w-12 text-muted-foreground mb-4" aria-hidden="true" />
+                <h3 className="text-lg font-medium mb-2">
                   {searchQuery ? 'No projects found' : 'No projects yet'}
                 </h3>
-                <p className="text-gray-600 max-w-md mx-auto">
+                <p className="text-muted-foreground max-w-md mx-auto">
                   {searchQuery 
                     ? `No projects match "${searchQuery}". Try searching for something else.`
                     : 'Get started by creating your first project. Click the "New project" button above.'
@@ -247,9 +239,9 @@ export default function ProjectsPage() {
                 {!searchQuery && (
                   <Button 
                     onClick={handleNewProject}
-                    className="mt-4 bg-blue-600 hover:bg-blue-700 text-white"
+                    className="mt-4"
                   >
-                    <Plus className="w-4 h-4 mr-2" />
+                    <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
                     Create your first project
                   </Button>
                 )}
@@ -265,29 +257,33 @@ export default function ProjectsPage() {
                   transition={{ delay: index * 0.1, duration: 0.5 }}
                 >
                   <Card 
-                    className="border-0 shadow-lg bg-white/80 backdrop-blur-sm hover:shadow-xl transition-all duration-300 cursor-pointer group"
+                    className="transition-shadow hover:shadow-xl cursor-pointer group"
                     onClick={() => router.push(`/projects/${project.id}/explorer`)}
+                    role="link"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/projects/${project.id}/explorer`) }}}
+                    aria-label={`Open project ${project.name}`}
                   >
                     <CardHeader className="pb-4">
                       <div className="flex items-center justify-between">
-                        <CardTitle className="text-xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
+                        <CardTitle className="group-hover:text-primary transition-colors truncate">
                           {project.name}
                         </CardTitle>
-                        <div className="flex items-center text-xs text-gray-500">
-                          <Calendar className="w-3 h-3 mr-1" />
-                          {formatDate(project.created_at)}
+                        <div className="flex items-center text-xs text-muted-foreground">
+                          <Calendar className="w-3 h-3 mr-1" aria-hidden="true" />
+                          <time dateTime={project.created_at}>{formatDate(project.created_at)}</time>
                         </div>
                       </div>
                     </CardHeader>
                     <CardContent>
-                      <CardDescription className="text-gray-600 line-clamp-3 min-h-[4.5rem]">
+                      <CardDescription className="line-clamp-3 min-h-[4.5rem]">
                         {project.description || 'No description provided.'}
                       </CardDescription>
-                      <div className="mt-4 pt-4 border-t border-gray-100">
+                      <div className="mt-4 pt-4 border-t">
                         <Button 
                           variant="outline" 
                           size="sm" 
-                          className="w-full group-hover:bg-blue-50 group-hover:border-blue-200 group-hover:text-blue-600 transition-colors"
+                          className="w-full group-hover:bg-accent group-hover:text-accent-foreground transition-colors"
                           onClick={(e) => {
                             e.stopPropagation()
                             router.push(`/projects/${project.id}/explorer`)
@@ -305,7 +301,6 @@ export default function ProjectsPage() {
         </motion.div>
       </main>
 
-      {/* New Project Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
@@ -317,7 +312,7 @@ export default function ProjectsPage() {
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label htmlFor="project-name">
-                Project Name <span className="text-red-500">*</span>
+                Project Name <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="project-name"
@@ -327,8 +322,9 @@ export default function ProjectsPage() {
                 disabled={isCreating}
                 maxLength={100}
                 className="w-full"
+                aria-required="true"
               />
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-muted-foreground">
                 {formData.name.length}/100 characters
               </span>
             </div>
@@ -344,14 +340,14 @@ export default function ProjectsPage() {
                 rows={4}
                 className="w-full resize-none"
               />
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-muted-foreground">
                 {formData.description.length}/500 characters
               </span>
             </div>
             {formError && (
-              <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md p-3">
-                {formError}
-              </div>
+              <Alert variant="destructive">
+                <AlertDescription>{formError}</AlertDescription>
+              </Alert>
             )}
           </div>
           <DialogFooter>
@@ -367,9 +363,10 @@ export default function ProjectsPage() {
               type="button"
               onClick={handleCreateProject}
               disabled={isCreating || !formData.name.trim()}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
+              loading={isCreating}
+              loadingText="Creating..."
             >
-              {isCreating ? 'Creating...' : 'Create Project'}
+              Create Project
             </Button>
           </DialogFooter>
         </DialogContent>

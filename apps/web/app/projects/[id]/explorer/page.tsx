@@ -225,9 +225,9 @@ export default function SchemaExplorerPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
+      <div className="flex items-center justify-center h-screen" role="status" aria-label="Loading schema explorer">
         <div className="flex items-center space-x-2">
-          <RefreshCw className="h-4 w-4 animate-spin" />
+          <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
           <span>Loading schema explorer...</span>
         </div>
       </div>
@@ -237,17 +237,18 @@ export default function SchemaExplorerPage() {
   return (
     <div className="h-screen flex flex-col">
       {/* Header */}
-      <div className="border-b px-4 py-2 flex items-center justify-between">
+      <header className="border-b px-4 py-2 flex items-center justify-between" role="banner">
         <div className="flex items-center space-x-4">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => router.push(`/projects`)}
+            aria-label="Back to projects"
           >
             ← Back to Projects
           </Button>
           <h1 className="text-lg font-semibold">Schema Explorer</h1>
-          <Badge variant="secondary">Version {dictionary?.version || 1}</Badge>
+          <Badge variant="secondary" aria-label={`Version ${dictionary?.version || 1}`}>Version {dictionary?.version || 1}</Badge>
         </div>
         <div className="flex items-center space-x-2">
           <Button
@@ -255,40 +256,46 @@ export default function SchemaExplorerPage() {
             variant="outline"
             onClick={loadDictionary}
             disabled={loading}
+            aria-label="Refresh schema data"
           >
-            <RefreshCw className="h-4 w-4 mr-1" />
+            <RefreshCw className="h-4 w-4 mr-1" aria-hidden="true" />
             Refresh
           </Button>
           <Button
             size="sm"
             onClick={handleSaveChanges}
             disabled={saving}
+            loading={saving}
+            loadingText="Saving..."
+            aria-label="Save schema changes"
           >
-            <Save className="h-4 w-4 mr-1" />
+            <Save className="h-4 w-4 mr-1" aria-hidden="true" />
             Save Changes
           </Button>
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setShowProperties(!showProperties)}
+            aria-label={showProperties ? 'Hide properties panel' : 'Show properties panel'}
           >
-            <Settings className="h-4 w-4" />
+            <Settings className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
-      </div>
+      </header>
 
       {/* Main Content */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left Sidebar - Schema Navigation */}
-        <div className="w-64 border-r bg-muted/10">
+        <aside className="w-64 border-r bg-muted/10" role="complementary" aria-label="Schema navigation">
           <div className="p-2 border-b">
             <div className="relative">
-              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
                 placeholder="Search tables..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8 h-8"
+                aria-label="Search tables"
               />
             </div>
           </div>
@@ -305,10 +312,10 @@ export default function SchemaExplorerPage() {
               onCreateSchema={handleCreateSchema}
             />
           </ScrollArea>
-        </div>
+        </aside>
 
         {/* Center - Table Tabs and Content */}
-        <div className="flex-1 flex flex-col">
+        <main className="flex-1 flex flex-col" role="main">
           {openTabs.length > 0 ? (
             <>
               {/* Tab Bar */}
@@ -381,16 +388,16 @@ export default function SchemaExplorerPage() {
           ) : (
             <div className="flex-1 flex items-center justify-center text-muted-foreground">
               <div className="text-center">
-                <Database className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <Database className="h-12 w-12 mx-auto mb-4 opacity-50" aria-hidden="true" />
                 <p>Select a table from the explorer to begin</p>
               </div>
             </div>
           )}
-        </div>
+        </main>
 
         {/* Right Sidebar - Properties Panel */}
         {showProperties && (
-          <div className="w-80 border-l bg-muted/10">
+          <aside className="w-80 border-l bg-muted/10" role="complementary" aria-label="Properties panel">
             <PropertiesPanel
               selectedTable={
                 dictionary?.schemas
@@ -410,7 +417,7 @@ export default function SchemaExplorerPage() {
                 console.log("Property updates:", updates)
               }}
             />
-          </div>
+          </aside>
         )}
       </div>
     </div>

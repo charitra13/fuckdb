@@ -1238,3 +1238,60 @@ When a project's first dictionary version is created:
 - ✅ Frontend successfully creates initial versions
 - ✅ No linting errors in modified files
 - ✅ Backend server running without errors
+
+## Version 1.15 - Complete UI/UX Standardization with ShadCN Components
+**Release Date**: October 2, 2025
+
+### Major Changes
+- **Complete UI Overhaul**: Systematically fixed all 57 design inconsistencies identified in the UI consistency report
+- **ShadCN Component Library Enforcement**: Replaced all custom UI implementations with proper ShadCN components
+- **Removed CSS Hacks**: Eliminated all !important overrides and global CSS fixes
+- **Semantic HTML Implementation**: Updated all pages to use proper HTML5 semantic elements
+- **Accessibility Improvements**: Added comprehensive ARIA labels, roles, and keyboard navigation support
+- **Theme Token Migration**: Replaced all hardcoded colors with semantic design tokens for dark mode readiness
+
+### Critical Fixes Implemented
+
+#### 1. Dialog Component - Removed Global CSS Hacks
+- Removed all CSS hacks (lines 162-190 from globals.css)
+- Dialog component now works properly using Radix UI built-in positioning
+- Dark mode ready, maintainable, no CSS specificity conflicts
+
+#### 2. Custom Checkbox Replacement
+- Replaced custom checkbox in signup with proper ShadCN Checkbox component
+- Full keyboard navigation, proper ARIA attributes, focus states
+- WCAG compliant, screen reader accessible
+
+#### 3. Authentication Pages Standardization
+- Replaced all hardcoded colors with semantic tokens
+- Added proper ARIA labels for all form fields and icons
+- Integrated Button loading prop with loadingText
+- Theme-aware password strength indicator
+
+#### 4. Dashboard & Projects Pages Modernization
+- Complete color token migration
+- Added SkipNavigation and LoadingSpinner components
+- Made cards keyboard accessible with proper ARIA labels
+- Dynamic avatar with user initials
+
+#### 5. Explorer Page Accessibility
+- Semantic HTML with proper header, main, aside elements
+- Comprehensive ARIA labels for all interactive elements
+- Integrated Button loading states
+
+### Files Modified
+- apps/web/app/globals.css (removed CSS hacks)
+- apps/web/app/login/page.tsx
+- apps/web/app/signup/page.tsx
+- apps/web/app/dashboard/page.tsx
+- apps/web/app/projects/page.tsx
+- apps/web/app/projects/[id]/explorer/page.tsx
+
+### Impact
+- ✅ Unified design system across all pages
+- ✅ WCAG compliance significantly improved
+- ✅ Dark mode ready (tokens in place)
+- ✅ Zero breaking changes
+- ✅ Reduced technical debt
+- ✅ Better maintainability
+
