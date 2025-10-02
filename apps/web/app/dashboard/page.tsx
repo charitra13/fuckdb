@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { LogOut, User, Settings, BarChart3, Home, FolderOpen } from 'lucide-react'
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@fuckdb/ui'
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, LoadingSpinner, SkipNavigation } from '@fuckdb/ui'
 import api, { getFirstName } from '@/lib/api'
 
 interface User {
@@ -90,33 +90,29 @@ export default function DashboardPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-white via-gray-50 to-gray-100 flex items-center justify-center">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-        >
-          <div className="w-8 h-8 border-2 border-gray-300 border-t-gray-900 rounded-full" />
-        </motion.div>
+      <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-muted flex items-center justify-center" role="status" aria-label="Loading dashboard">
+        <LoadingSpinner size="lg" label="Loading dashboard..." />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-gray-50 to-gray-100">
+    <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-muted">
+      <SkipNavigation />
       {/* Header */}
-      <header className="bg-white/80 backdrop-blur-sm border-b border-gray-200 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <header className="bg-card/80 backdrop-blur-sm border-b sticky top-0 z-50" role="banner">
+        <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
           <div className="flex justify-between items-center py-4">
             <div className="flex items-center space-x-3">
-              <div className="w-8 h-8 bg-gray-900 rounded-lg flex items-center justify-center">
-                <Home className="w-5 h-5 text-white" />
+              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center" aria-hidden="true">
+                <Home className="w-5 h-5 text-primary-foreground" />
               </div>
-              <h1 className="text-xl font-bold text-gray-900">Dashboard</h1>
+              <h1 className="text-xl font-bold">Dashboard</h1>
             </div>
             <div className="flex items-center space-x-4">
               <div className="flex items-center space-x-2">
-                <User className="w-4 h-4 text-gray-600" />
-                <span className="text-sm text-gray-700">
+                <User className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                <span className="text-sm">
                   {user?.user_metadata?.full_name || user?.email || 'User'}
                 </span>
               </div>
@@ -125,17 +121,18 @@ export default function DashboardPage() {
                 variant="outline"
                 size="sm"
                 className="flex items-center space-x-2"
+                aria-label="Sign out of your account"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4" aria-hidden="true" />
                 <span>Sign Out</span>
               </Button>
             </div>
           </div>
-        </div>
+        </nav>
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" role="main">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -143,32 +140,39 @@ export default function DashboardPage() {
           className="space-y-6"
         >
           {/* Welcome Section */}
-          <div className="text-center py-12">
+          <section className="text-center py-12" aria-labelledby="welcome-heading">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1, duration: 0.5 }}
             >
-              <h2 className="text-4xl font-bold text-gray-900 mb-4">
+              <h2 id="welcome-heading" className="text-4xl font-bold mb-4">
                 Welcome back, {getFirstName(user?.full_name)}!
               </h2>
-              <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+              <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
                 You have successfully signed in to your account. This is your dashboard where you can manage your data and settings.
               </p>
             </motion.div>
-          </div>
+          </section>
 
           {/* Dashboard Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" aria-label="Dashboard statistics">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2, duration: 0.5 }}
             >
-              <Card className="border-0 shadow-lg bg-white/80 backdrop-blur-sm hover:shadow-xl transition-all duration-300 cursor-pointer group" onClick={() => router.push('/projects')}>
+              <Card 
+                className="border-0 shadow-lg bg-card/80 backdrop-blur-sm hover:shadow-xl transition-all duration-300 cursor-pointer group" 
+                onClick={() => router.push('/projects')}
+                role="link"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push('/projects') }}}
+                aria-label={`View ${projectCount} ${projectCount === 1 ? 'project' : 'projects'}`}
+              >
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Projects</CardTitle>
-                  <FolderOpen className="h-4 w-4 text-muted-foreground group-hover:text-blue-600 transition-colors" />
+                  <FolderOpen className="h-4 w-4 text-muted-foreground group-hover:text-accent transition-colors" aria-hidden="true" />
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors">{projectCount}</div>
@@ -261,7 +265,7 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
             </motion.div>
-          </div>
+          </section>
 
           {/* Getting Started Section */}
           <motion.div

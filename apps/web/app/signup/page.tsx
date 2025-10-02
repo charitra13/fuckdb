@@ -6,10 +6,10 @@ import { motion } from 'framer-motion'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
-import { Eye, EyeOff, Mail, Lock, User, Loader2, Check } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, User, Check } from 'lucide-react'
 import Link from 'next/link'
 
-import { Button, Input, Card, CardContent, CardDescription, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger, Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@fuckdb/ui'
+import { Button, Input, Card, CardContent, CardDescription, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger, Form, FormControl, FormField, FormItem, FormLabel, FormMessage, LoadingSpinner } from '@fuckdb/ui'
 import api from '@/lib/api'
 
 const signupSchema = z.object({
@@ -87,17 +87,17 @@ export default function SignupPage() {
   const strengthColors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-blue-500', 'bg-green-500']
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-gray-50 to-gray-100 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-muted flex items-center justify-center p-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
         className="w-full max-w-md"
       >
-        <Card className="border-0 shadow-2xl bg-white/80 backdrop-blur-sm">
+        <Card className="border-0 shadow-2xl bg-card/80 backdrop-blur-sm">
           <CardHeader className="space-y-1 text-center">
             <CardTitle className="text-3xl font-bold tracking-tight">Create account</CardTitle>
-            <CardDescription className="text-gray-600">
+            <CardDescription className="text-muted-foreground">
               Enter your details to get started
             </CardDescription>
           </CardHeader>
@@ -122,7 +122,7 @@ export default function SignupPage() {
                       name="name"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-sm font-medium text-gray-700">
+                          <FormLabel className="text-sm font-medium">
                             Full name
                           </FormLabel>
                           <FormControl>
@@ -131,12 +131,12 @@ export default function SignupPage() {
                               transition={{ type: "spring", stiffness: 300, damping: 30 }}
                             >
                               <div className="relative">
-                                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
                                 <Input
                                   {...field}
                                   type="text"
                                   placeholder="Enter your full name"
-                                  className="pl-10 h-11 bg-white/50 border-gray-200 focus:border-gray-400 focus:ring-2 focus:ring-gray-200 transition-all duration-200"
+                                  className="pl-10 h-11 bg-background/50 border-input focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all duration-200"
                                   disabled={isLoading}
                                 />
                               </div>
@@ -152,7 +152,7 @@ export default function SignupPage() {
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-sm font-medium text-gray-700">
+                          <FormLabel className="text-sm font-medium">
                             Email address
                           </FormLabel>
                           <FormControl>
@@ -161,12 +161,12 @@ export default function SignupPage() {
                               transition={{ type: "spring", stiffness: 300, damping: 30 }}
                             >
                               <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
                                 <Input
                                   {...field}
                                   type="email"
                                   placeholder="Enter your email"
-                                  className="pl-10 h-11 bg-white/50 border-gray-200 focus:border-gray-400 focus:ring-2 focus:ring-gray-200 transition-all duration-200"
+                                  className="pl-10 h-11 bg-background/50 border-input focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all duration-200"
                                   disabled={isLoading}
                                 />
                               </div>
@@ -182,7 +182,7 @@ export default function SignupPage() {
                       name="password"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-sm font-medium text-gray-700">
+                          <FormLabel className="text-sm font-medium">
                             Password
                           </FormLabel>
                           <FormControl>
@@ -191,7 +191,7 @@ export default function SignupPage() {
                               transition={{ type: "spring", stiffness: 300, damping: 30 }}
                             >
                               <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
                                 <Input
                                   {...field}
                                   type={showPassword ? 'text' : 'password'}

@@ -7,6 +7,31 @@ const API_BASE_URL = process.env.NODE_ENV === 'production'
   ? 'https://your-backend-domain.com' // TODO: Update with production URL
   : 'http://localhost:8000';
 
+// Error Types
+export class ApiError extends Error {
+  public status: number;
+  public code?: string;
+  public details?: any;
+
+  constructor(message: string, status: number, code?: string, details?: any) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export const ErrorMessages = {
+  NETWORK_ERROR: 'Unable to connect to the server. Please check your internet connection.',
+  UNAUTHORIZED: 'You need to sign in to access this resource.',
+  FORBIDDEN: 'You don\'t have permission to access this resource.',
+  NOT_FOUND: 'The requested resource was not found.',
+  VALIDATION_ERROR: 'Please check your input and try again.',
+  SERVER_ERROR: 'Something went wrong on our end. Please try again later.',
+  UNKNOWN_ERROR: 'An unexpected error occurred. Please try again.',
+} as const;
+
 // API Response Types
 interface ApiResponse<T = any> {
   status: 'success' | 'error';
@@ -81,13 +106,58 @@ class ApiClient {
       
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({ detail: 'Unknown error' }));
-        throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
+        
+        // Map HTTP status codes to user-friendly messages
+        let userMessage = errorData.detail || errorData.message;
+        let errorCode = errorData.code;
+        
+        switch (response.status) {
+          case 401:
+            userMessage = userMessage || ErrorMessages.UNAUTHORIZED;
+            errorCode = 'UNAUTHORIZED';
+            break;
+          case 403:
+            userMessage = userMessage || ErrorMessages.FORBIDDEN;
+            errorCode = 'FORBIDDEN';
+            break;
+          case 404:
+            userMessage = userMessage || ErrorMessages.NOT_FOUND;
+            errorCode = 'NOT_FOUND';
+            break;
+          case 400:
+          case 422:
+            userMessage = userMessage || ErrorMessages.VALIDATION_ERROR;
+            errorCode = 'VALIDATION_ERROR';
+            break;
+          case 500:
+          case 502:
+          case 503:
+            userMessage = userMessage || ErrorMessages.SERVER_ERROR;
+            errorCode = 'SERVER_ERROR';
+            break;
+          default:
+            userMessage = userMessage || ErrorMessages.UNKNOWN_ERROR;
+            errorCode = 'UNKNOWN_ERROR';
+        }
+        
+        throw new ApiError(userMessage, response.status, errorCode, errorData);
       }
 
       return await response.json();
     } catch (error) {
+      // Handle network errors
+      if (error instanceof TypeError && error.message === 'Failed to fetch') {
+        throw new ApiError(ErrorMessages.NETWORK_ERROR, 0, 'NETWORK_ERROR');
+      }
+      
+      // Re-throw ApiError instances
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      
+      // Log unexpected errors
       console.error(`API Request failed: ${endpoint}`, error);
-      throw error;
+      throw new ApiError(ErrorMessages.UNKNOWN_ERROR, 0, 'UNKNOWN_ERROR', error);
     }
   }
 
@@ -127,28 +197,28 @@ export const authApi = {
    * Sign up a new user
    */
   async signup(email: string, password: string): Promise<AuthResponse> {
-    return apiClient.post<AuthResponse>('/auth/signup', { email, password });
+    return apiClient.post<AuthResponse>('/api/v1/auth/signup', { email, password });
   },
 
   /**
    * Sign in existing user
    */
   async signin(email: string, password: string): Promise<AuthResponse> {
-    return apiClient.post<AuthResponse>('/auth/login', { email, password });
+    return apiClient.post<AuthResponse>('/api/v1/auth/login', { email, password });
   },
 
   /**
    * Sign out current user
    */
   async signout(): Promise<{ status: string; message: string }> {
-    return apiClient.post('/auth/logout');
+    return apiClient.post('/api/v1/auth/logout');
   },
 
   /**
    * Get current user info (from JWT token)
    */
   async getCurrentUser(): Promise<{ status: string; user: any }> {
-    return apiClient.get('/api/auth/me');
+    return apiClient.get('/api/v1/auth/me');
   },
 
   /**
@@ -170,14 +240,14 @@ export const userApi = {
    * Get detailed user profile
    */
   async getProfile(): Promise<{ status: string; profile: UserProfile }> {
-    return apiClient.get('/api/user/profile');
+    return apiClient.get('/api/v1/auth/profile');
   },
 
   /**
    * Update user profile (placeholder for future implementation)
    */
   async updateProfile(profileData: Partial<UserProfile>): Promise<{ status: string; profile: UserProfile }> {
-    return apiClient.put('/api/user/profile', profileData);
+    return apiClient.put('/api/v1/auth/profile', profileData);
   }
 };
 
@@ -187,28 +257,28 @@ export const projectsApi = {
    * Get all projects for current user
    */
   async getProjects(): Promise<{ status: string; projects: Project[] }> {
-    return apiClient.get('/projects');
+    return apiClient.get('/api/v1/projects');
   },
 
   /**
    * Create a new project
    */
   async createProject(name: string, description?: string): Promise<{ status: string; project: ProjectDetails }> {
-    return apiClient.post('/projects', { name, description });
+    return apiClient.post('/api/v1/projects', { name, description });
   },
 
   /**
    * Get specific project details
    */
   async getProject(projectId: string): Promise<{ status: string; project: ProjectDetails }> {
-    return apiClient.get(`/projects/${encodeURIComponent(projectId)}`);
+    return apiClient.get(`/api/v1/projects/${encodeURIComponent(projectId)}`);
   },
 
   /**
    * Get project dictionary versions
    */
   async getProjectVersions(projectId: string): Promise<{ status: string; versions: DictionaryVersion[] }> {
-    return apiClient.get(`/projects/${encodeURIComponent(projectId)}/versions`);
+    return apiClient.get(`/api/v1/versions/${encodeURIComponent(projectId)}`);
   }
 };
 

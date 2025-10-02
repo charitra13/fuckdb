@@ -6,11 +6,11 @@ import { motion } from 'framer-motion'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
-import { Eye, EyeOff, Mail, Lock, Loader2 } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock } from 'lucide-react'
 import Link from 'next/link'
 
-import { Button, Input, Card, CardContent, CardDescription, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger, Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@fuckdb/ui'
-import api from '@/lib/api'
+import { Alert, AlertDescription, Button, Input, Card, CardContent, CardDescription, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger, Form, FormControl, FormField, FormItem, FormLabel, FormMessage, LoadingSpinner } from '@fuckdb/ui'
+import api, { ApiError } from '@/lib/api'
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -46,10 +46,14 @@ export default function LoginPage() {
           message: 'Login failed. Please try again.',
         })
       }
-    } catch (error: any) {
+    } catch (error) {
+      const message = error instanceof ApiError 
+        ? error.message 
+        : 'An unexpected error occurred. Please try again.';
+      
       form.setError('root', {
         type: 'manual',
-        message: error.message || 'An unexpected error occurred. Please try again.',
+        message,
       })
     } finally {
       setIsLoading(false)
@@ -57,17 +61,17 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-gray-50 to-gray-100 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-background via-muted/50 to-muted flex items-center justify-center p-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
         className="w-full max-w-md"
       >
-        <Card className="border-0 shadow-2xl bg-white/80 backdrop-blur-sm">
+        <Card className="border-0 shadow-2xl bg-card/80 backdrop-blur-sm">
           <CardHeader className="space-y-1 text-center">
             <CardTitle className="text-3xl font-bold tracking-tight">Welcome back</CardTitle>
-            <CardDescription className="text-gray-600">
+            <CardDescription className="text-muted-foreground">
               Sign in to your account to continue
             </CardDescription>
           </CardHeader>
@@ -92,7 +96,7 @@ export default function LoginPage() {
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-sm font-medium text-gray-700">
+                          <FormLabel className="text-sm font-medium">
                             Email address
                           </FormLabel>
                           <FormControl>
@@ -101,12 +105,12 @@ export default function LoginPage() {
                               transition={{ type: "spring", stiffness: 300, damping: 30 }}
                             >
                               <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
                                 <Input
                                   {...field}
                                   type="email"
                                   placeholder="Enter your email"
-                                  className="pl-10 h-11 bg-white/50 border-gray-200 focus:border-gray-400 focus:ring-2 focus:ring-gray-200 transition-all duration-200"
+                                  className="pl-10 h-11 bg-background/50 border-input focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all duration-200"
                                   disabled={isLoading}
                                 />
                               </div>
@@ -122,7 +126,7 @@ export default function LoginPage() {
                       name="password"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-sm font-medium text-gray-700">
+                          <FormLabel className="text-sm font-medium">
                             Password
                           </FormLabel>
                           <FormControl>
@@ -131,18 +135,18 @@ export default function LoginPage() {
                               transition={{ type: "spring", stiffness: 300, damping: 30 }}
                             >
                               <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
                                 <Input
                                   {...field}
                                   type={showPassword ? 'text' : 'password'}
                                   placeholder="Enter your password"
-                                  className="pl-10 pr-12 h-11 bg-white/50 border-gray-200 focus:border-gray-400 focus:ring-2 focus:ring-gray-200 transition-all duration-200"
+                                  className="pl-10 pr-12 h-11 bg-background/50 border-input focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all duration-200"
                                   disabled={isLoading}
                                 />
                                 <button
                                   type="button"
                                   onClick={() => setShowPassword(!showPassword)}
-                                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                                   disabled={isLoading}
                                 >
                                   {showPassword ? (
@@ -163,9 +167,12 @@ export default function LoginPage() {
                       <motion.div
                         initial={{ opacity: 0, y: -10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"
                       >
-                        {form.formState.errors.root.message}
+                        <Alert variant="destructive">
+                          <AlertDescription>
+                            {form.formState.errors.root.message}
+                          </AlertDescription>
+                        </Alert>
                       </motion.div>
                     )}
 
@@ -175,22 +182,12 @@ export default function LoginPage() {
                     >
                       <Button
                         type="submit"
-                        className="w-full h-11 bg-gray-900 hover:bg-gray-800 text-white font-medium transition-all duration-200 shadow-lg hover:shadow-xl"
-                        disabled={isLoading}
+                        size="xl"
+                        className="w-full font-medium shadow-lg hover:shadow-xl"
+                        loading={isLoading}
+                        loadingText="Signing in..."
                       >
-                        {isLoading ? (
-                          <div className="flex items-center gap-2">
-                            <motion.div
-                              animate={{ rotate: 360 }}
-                              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                            >
-                              <Loader2 className="h-4 w-4" />
-                            </motion.div>
-                            Signing in...
-                          </div>
-                        ) : (
-                          'Sign In'
-                        )}
+                        Sign In
                       </Button>
                     </motion.div>
                   </form>
