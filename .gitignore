@@ -56,3 +56,6 @@ CLAUDE.md
 WARP.md
 ai_agent.md
 GEMINI.md
+
+#Local Markdown Files
+*.local.md

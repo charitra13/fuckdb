@@ -264,7 +264,10 @@ export default function ProjectsPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1, duration: 0.5 }}
                 >
-                  <Card className="border-0 shadow-lg bg-white/80 backdrop-blur-sm hover:shadow-xl transition-all duration-300 cursor-pointer group">
+                  <Card 
+                    className="border-0 shadow-lg bg-white/80 backdrop-blur-sm hover:shadow-xl transition-all duration-300 cursor-pointer group"
+                    onClick={() => router.push(`/projects/${project.id}/explorer`)}
+                  >
                     <CardHeader className="pb-4">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
@@ -285,6 +288,10 @@ export default function ProjectsPage() {
                           variant="outline" 
                           size="sm" 
                           className="w-full group-hover:bg-blue-50 group-hover:border-blue-200 group-hover:text-blue-600 transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            router.push(`/projects/${project.id}/explorer`)
+                          }}
                         >
                           View Project
                         </Button>

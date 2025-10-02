@@ -1191,3 +1191,50 @@ When a project's first dictionary version is created:
 - Implement schema rename functionality
 - Add schema deletion with confirmation dialog
 - Support schema templates for common patterns
+
+## Version 2.111 - API Routing and Response Format Fix
+**Release Date**: October 3, 2025
+
+### Bug Fixes
+- **Fixed API Not Found Error**: Resolved 404 error when creating initial dictionary version
+  - Error: `ApiError: Not Found` on POST to `/api/v1/projects/{id}/versions`
+  - Root cause: Versions router was included with duplicate prefix causing URL to be `/api/v1/versions/projects/{id}/versions`
+  - Solution: Removed prefix from versions router inclusion in api/v1/__init__.py
+
+- **Fixed Response Format Mismatch**: Updated create_version endpoint to return full dictionary data
+  - Frontend expected: `{ data: { dictionary: ... } }`
+  - Backend returned: `{ data: { version: ..., dictionary_id: ... } }`
+  - Solution: Modified response to include full dictionary object as expected by frontend
+
+- **Fixed HTTP Method Mismatch**: Changed update_version endpoint from PATCH to PUT
+  - Frontend uses PUT method for updating versions
+  - Backend was configured with PATCH method
+  - Solution: Changed decorator from `@router.patch` to `@router.put`
+
+### Technical Changes
+- **API Router Configuration** (`/apps/backend/api/v1/__init__.py`):
+  - Removed prefix from versions router: `api_router.include_router(versions_router, tags=["Dictionary Versions"])`
+  - Fixed routing so endpoints are accessible at correct paths
+
+- **Create Version Response** (`/apps/backend/api/v1/versions.py`):
+  - Added full dictionary document to response
+  - Converted datetime fields to ISO format strings
+  - Response now matches frontend expectations
+
+- **Update Version Method** (`/apps/backend/api/v1/versions.py`):
+  - Changed from PATCH to PUT to match frontend API calls
+  - Maintains same functionality with correct HTTP method
+
+### Impact
+- ✅ Schema Explorer now loads without 404 errors
+- ✅ Initial version creation works correctly
+- ✅ Dictionary data properly returned to frontend
+- ✅ Save functionality works with correct endpoints
+- ✅ All version management operations functional
+
+### Testing Results
+- ✅ API endpoints accessible at correct URLs
+- ✅ Version creation returns full dictionary data
+- ✅ Frontend successfully creates initial versions
+- ✅ No linting errors in modified files
+- ✅ Backend server running without errors

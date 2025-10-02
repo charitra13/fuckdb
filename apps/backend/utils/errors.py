@@ -58,6 +58,15 @@ class DatabaseError(FuckDBException):
         super().__init__(message, status_code=500, details=details)
 
 
+class ConflictError(FuckDBException):
+    """Conflict error exception for duplicate resources."""
+    def __init__(self, message: str = "Resource already exists", resource: str = None):
+        details = {}
+        if resource:
+            details["resource"] = resource
+        super().__init__(message, status_code=409, details=details)
+
+
 async def fuckdb_exception_handler(request: Request, exc: FuckDBException):
     """Handle FuckDB custom exceptions."""
     logger.error(f"FuckDBException: {exc.message}", extra={"details": exc.details})
