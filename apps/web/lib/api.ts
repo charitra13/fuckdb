@@ -1,338 +1,262 @@
-/**
- * API Service Layer for FuckDB Frontend
- * All backend API communications go through this service
- */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/*
+  API client for FuckDB frontend
+  - Wraps HTTPS REST calls to the FastAPI backend
+  - Uses cookies for auth (credentials: 'include')
+*/
 
-const API_BASE_URL = process.env.NODE_ENV === 'production' 
-  ? 'https://your-backend-domain.com' // TODO: Update with production URL
-  : 'http://localhost:8000';
+export const API_BASE: string = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
-// Error Types
-export class ApiError extends Error {
-  public status: number;
-  public code?: string;
-  public details?: any;
+// ---------- Helpers ----------
 
-  constructor(message: string, status: number, code?: string, details?: any) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = code;
-    this.details = details;
+type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+type RequestOptions = RequestInit & {
+  parse?: "json" | "text" | "raw";
+  requireAuth?: boolean;
+};
+
+async function request<T = any>(path: string, method: HttpMethod, body?: any, opts: RequestOptions = {}): Promise<T> {
+  const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
+
+  const headers: HeadersInit = {
+    Accept: "application/json",
+  };
+
+  const init: RequestInit = {
+    method,
+    credentials: "include", // send cookies for auth
+    headers,
+    ...opts,
+  };
+
+  if (body !== undefined) {
+    (headers as any)["Content-Type"] = "application/json";
+    init.body = typeof body === "string" ? body : JSON.stringify(body);
   }
+
+  const res = await fetch(url, init);
+
+  // Try to parse JSON, but allow text if requested
+  const contentType = res.headers.get("content-type") || "";
+  const shouldParseJson = (opts.parse ?? "json") === "json" && contentType.includes("application/json");
+  const data = shouldParseJson ? await res.json().catch(() => ({})) : await res.text();
+
+  if (!res.ok) {
+    // Normalize error shape
+    const msg = (data && (data.message || data.detail)) || res.statusText || "Request failed";
+    const err: any = new Error(msg);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+
+  return data as T;
 }
 
-export const ErrorMessages = {
-  NETWORK_ERROR: 'Unable to connect to the server. Please check your internet connection.',
-  UNAUTHORIZED: 'You need to sign in to access this resource.',
-  FORBIDDEN: 'You don\'t have permission to access this resource.',
-  NOT_FOUND: 'The requested resource was not found.',
-  VALIDATION_ERROR: 'Please check your input and try again.',
-  SERVER_ERROR: 'Something went wrong on our end. Please try again later.',
-  UNKNOWN_ERROR: 'An unexpected error occurred. Please try again.',
-} as const;
-
-// API Response Types
-interface ApiResponse<T = any> {
-  status: 'success' | 'error';
-  data?: T;
-  message?: string;
+// Some endpoints return different shapes; helpers normalize
+function unwrapData<T = any>(payload: any, key?: string): T {
+  if (!payload) return payload as T;
+  if (typeof payload === "object") {
+    if (key && payload[key] !== undefined) return payload[key] as T;
+    if (payload.data !== undefined) return payload.data as T;
+  }
+  return payload as T;
 }
 
-interface AuthResponse {
-  status: string;
-  email?: string;
-  data?: any;
-}
+// ---------- Types (UI-friendly) ----------
 
-interface UserProfile {
+export type Project = {
   id: string;
-  email: string;
-  full_name?: string;
-  created_at?: string;
-  role?: string;
-}
-
-interface Project {
-  id: string;
+  owner_id?: string;
   name: string;
-  description?: string;
-  created_at: string;
-}
+  description?: string | null;
+  createdAt: string;
+  updatedAt?: string | null;
+};
 
-interface ProjectDetails {
-  id: string;
+export type Column = {
   name: string;
+  type: string; // e.g., varchar(255)
+  isPK?: boolean;
+  isFK?: boolean;
+  isNullable?: boolean;
   description?: string;
-  created_at: string;
-  owner_id: string;
-}
+};
 
-interface DictionaryVersion {
-  id: string;
+export type Table = {
+  name: string;
+  type: "fact" | "dimension" | "bridge" | "staging" | string;
+  description?: string;
+  columns: Column[];
+};
+
+export type Schema = {
+  name: string;
+  icon?: string; // best-effort; backend does not provide; UI can default
+  tables: Record<string, Table>;
+};
+
+// Backend dictionary structures (partial)
+export type BackendDictionary = {
   project_id: string;
-  mongo_id: string;
   version: number;
   name?: string;
   description?: string;
-  created_at: string;
+  schemas: Array<{ name: string; description?: string; tables: Array<any> } | any>;
+  relationships?: any[];
+  erd?: any;
+  metadata?: Record<string, any>;
+  created_at?: string;
+  updated_at?: string;
+};
+
+// Map Supabase project row -> UI Project
+function mapApiProject(p: any): Project {
+  return {
+    id: p.id,
+    owner_id: p.owner_id,
+    name: p.name,
+    description: p.description ?? undefined,
+    createdAt: p.created_at ?? new Date().toISOString(),
+    updatedAt: p.updated_at ?? p.created_at ?? null,
+  };
 }
 
-// HTTP Client Class
-class ApiClient {
-  private baseURL: string;
+// Map Backend dictionary -> UI schemas record
+export function mapDictionaryToSchemasUI(dict: BackendDictionary): Record<string, Schema> {
+  const result: Record<string, Schema> = {};
+  if (!dict || !Array.isArray(dict.schemas)) return result;
 
-  constructor(baseURL: string) {
-    this.baseURL = baseURL;
-  }
+  for (const s of dict.schemas as any[]) {
+    const schemaName = s.name || "public";
+    const tablesArr: any[] = Array.isArray(s.tables) ? s.tables : [];
+    const tables: Record<string, Table> = {};
 
-  private async makeRequest<T>(
-    endpoint: string, 
-    options: RequestInit = {}
-  ): Promise<T> {
-    const url = `${this.baseURL}${endpoint}`;
-    
-    const config: RequestInit = {
-      credentials: 'include', // Important for cookie-based auth
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-      ...options,
+    for (const t of tablesArr) {
+      const tableName = t.name;
+      const tableType = (t.table_type || t.type || "dimension") as Table["type"];
+      const columnsArr: any[] = Array.isArray(t.columns) ? t.columns : [];
+      const columns: Column[] = columnsArr.map((c: any) => ({
+        name: c.name,
+        type: c.data_type || c.type || "text",
+        isPK: (c.key === "PRIMARY") || c.isPK === true,
+        isFK: (c.key === "FOREIGN") || c.isFK === true,
+        isNullable: c.nullable !== false, // default true
+        description: c.description,
+      }));
+      tables[tableName] = {
+        name: tableName,
+        type: tableType,
+        description: t.description,
+        columns,
+      };
+    }
+
+    result[schemaName] = {
+      name: schemaName,
+      icon: "🗂️",
+      tables,
     };
-
-    try {
-      const response = await fetch(url, config);
-      
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ detail: 'Unknown error' }));
-        
-        // Map HTTP status codes to user-friendly messages
-        let userMessage = errorData.detail || errorData.message;
-        let errorCode = errorData.code;
-        
-        switch (response.status) {
-          case 401:
-            userMessage = userMessage || ErrorMessages.UNAUTHORIZED;
-            errorCode = 'UNAUTHORIZED';
-            break;
-          case 403:
-            userMessage = userMessage || ErrorMessages.FORBIDDEN;
-            errorCode = 'FORBIDDEN';
-            break;
-          case 404:
-            userMessage = userMessage || ErrorMessages.NOT_FOUND;
-            errorCode = 'NOT_FOUND';
-            break;
-          case 400:
-          case 422:
-            userMessage = userMessage || ErrorMessages.VALIDATION_ERROR;
-            errorCode = 'VALIDATION_ERROR';
-            break;
-          case 500:
-          case 502:
-          case 503:
-            userMessage = userMessage || ErrorMessages.SERVER_ERROR;
-            errorCode = 'SERVER_ERROR';
-            break;
-          default:
-            userMessage = userMessage || ErrorMessages.UNKNOWN_ERROR;
-            errorCode = 'UNKNOWN_ERROR';
-        }
-        
-        throw new ApiError(userMessage, response.status, errorCode, errorData);
-      }
-
-      return await response.json();
-    } catch (error) {
-      // Handle network errors
-      if (error instanceof TypeError && error.message === 'Failed to fetch') {
-        throw new ApiError(ErrorMessages.NETWORK_ERROR, 0, 'NETWORK_ERROR');
-      }
-      
-      // Re-throw ApiError instances
-      if (error instanceof ApiError) {
-        throw error;
-      }
-      
-      // Log unexpected errors
-      console.error(`API Request failed: ${endpoint}`, error);
-      throw new ApiError(ErrorMessages.UNKNOWN_ERROR, 0, 'UNKNOWN_ERROR', error);
-    }
   }
 
-  // GET request
-  async get<T>(endpoint: string): Promise<T> {
-    return this.makeRequest<T>(endpoint, { method: 'GET' });
-  }
-
-  // POST request  
-  async post<T>(endpoint: string, data?: any): Promise<T> {
-    return this.makeRequest<T>(endpoint, {
-      method: 'POST',
-      body: data ? JSON.stringify(data) : undefined,
-    });
-  }
-
-  // PUT request
-  async put<T>(endpoint: string, data?: any): Promise<T> {
-    return this.makeRequest<T>(endpoint, {
-      method: 'PUT',
-      body: data ? JSON.stringify(data) : undefined,
-    });
-  }
-
-  // DELETE request
-  async delete<T>(endpoint: string): Promise<T> {
-    return this.makeRequest<T>(endpoint, { method: 'DELETE' });
-  }
+  return result;
 }
 
-// Initialize API client
-const apiClient = new ApiClient(API_BASE_URL);
-
-// Authentication API
+// ---------- API: Auth ----------
 export const authApi = {
-  /**
-   * Sign up a new user
-   */
-  async signup(email: string, password: string): Promise<AuthResponse> {
-    return apiClient.post<AuthResponse>('/api/v1/auth/signup', { email, password });
-  },
+  signup: (email: string, password: string, full_name?: string) =>
+    request("/api/v1/auth/signup", "POST", { email, password, full_name }),
 
-  /**
-   * Sign in existing user
-   */
-  async signin(email: string, password: string): Promise<AuthResponse> {
-    return apiClient.post<AuthResponse>('/api/v1/auth/login', { email, password });
-  },
+  login: (email: string, password: string) =>
+    request("/api/v1/auth/login", "POST", { email, password }),
 
-  /**
-   * Sign out current user
-   */
-  async signout(): Promise<{ status: string; message: string }> {
-    return apiClient.post('/api/v1/auth/logout');
-  },
+  logout: () => request("/api/v1/auth/logout", "POST"),
 
-  /**
-   * Get current user info (from JWT token)
-   */
-  async getCurrentUser(): Promise<{ status: string; user: any }> {
-    return apiClient.get('/api/v1/auth/me');
-  },
+  me: () => request("/api/v1/auth/me", "GET"),
 
-  /**
-   * Check if user is authenticated
-   */
-  async checkAuth(): Promise<boolean> {
-    try {
-      await this.getCurrentUser();
-      return true;
-    } catch (error) {
-      return false;
-    }
-  }
+  profile: () => request("/api/v1/auth/profile", "GET"),
 };
 
-// User Profile API
-export const userApi = {
-  /**
-   * Get detailed user profile
-   */
-  async getProfile(): Promise<{ status: string; profile: UserProfile }> {
-    return apiClient.get('/api/v1/auth/profile');
-  },
-
-  /**
-   * Update user profile (placeholder for future implementation)
-   */
-  async updateProfile(profileData: Partial<UserProfile>): Promise<{ status: string; profile: UserProfile }> {
-    return apiClient.put('/api/v1/auth/profile', profileData);
-  }
-};
-
-// Projects API
+// ---------- API: Projects ----------
 export const projectsApi = {
-  /**
-   * Get all projects for current user
-   */
-  async getProjects(): Promise<{ status: string; projects: Project[] }> {
-    return apiClient.get('/api/v1/projects');
+  async list(limit = 100, offset = 0): Promise<Project[]> {
+    const res = await request<any>(`/api/v1/projects?limit=${limit}&offset=${offset}`, "GET");
+    // projects endpoint returns { status, projects, total }
+    const items = (res && res.projects) || unwrapData(res, "projects") || [];
+    return items.map(mapApiProject);
   },
 
-  /**
-   * Create a new project
-   */
-  async createProject(name: string, description?: string): Promise<{ status: string; project: ProjectDetails }> {
-    return apiClient.post('/api/v1/projects', { name, description });
+  async create(input: { name: string; description?: string | null }): Promise<Project> {
+    const res = await request<any>("/api/v1/projects", "POST", input);
+    // returns { status, project }
+    const detail = (res && res.project) || unwrapData(res, "project") || res;
+    return mapApiProject(detail);
   },
 
-  /**
-   * Get specific project details
-   */
-  async getProject(projectId: string): Promise<{ status: string; project: ProjectDetails }> {
-    return apiClient.get(`/api/v1/projects/${encodeURIComponent(projectId)}`);
+  async get(projectId: string): Promise<Project> {
+    const res = await request<any>(`/api/v1/projects/${projectId}`, "GET");
+    const detail = (res && res.project) || unwrapData(res, "project") || res;
+    return mapApiProject(detail);
   },
 
-  /**
-   * Get project dictionary versions
-   */
-  async getProjectVersions(projectId: string): Promise<{ status: string; versions: DictionaryVersion[] }> {
-    return apiClient.get(`/api/v1/versions/${encodeURIComponent(projectId)}`);
-  }
+  async update(projectId: string, input: { name?: string; description?: string | null }): Promise<Project> {
+    const res = await request<any>(`/api/v1/projects/${projectId}`, "PUT", input);
+    const detail = (res && res.project) || unwrapData(res, "project") || res;
+    return mapApiProject(detail);
+  },
+
+  async remove(projectId: string): Promise<{ status: string } | void> {
+    const res = await request<any>(`/api/v1/projects/${projectId}`, "DELETE");
+    return res;
+  },
 };
 
-// Dictionary Versions API
+// ---------- API: Versions ----------
 export const versionsApi = {
-  /**
-   * Get latest dictionary version for a project
-   */
-  async getLatestVersion(projectId: string): Promise<{ status: string; dictionary: any; version: any }> {
-    return apiClient.get(`/api/v1/projects/${encodeURIComponent(projectId)}/versions/latest`);
+  async list(projectId: string): Promise<any[]> {
+    const res = await request<any>(`/api/v1/projects/${projectId}/versions`, "GET");
+    const data = unwrapData(res) as any;
+    return (data?.versions ?? []);
   },
 
-  /**
-   * Create a new dictionary version
-   */
-  async createVersion(projectId: string, versionData: { name: string; description?: string }): Promise<{ status: string; dictionary: any; version: any }> {
-    return apiClient.post(`/api/v1/projects/${encodeURIComponent(projectId)}/versions`, versionData);
+  async latest(projectId: string): Promise<{ version: any | null; dictionary: BackendDictionary | null }> {
+    const res = await request<any>(`/api/v1/projects/${projectId}/versions/latest`, "GET");
+    const data = unwrapData(res) as any;
+    return { version: data?.version ?? null, dictionary: data?.dictionary ?? null };
   },
 
-  /**
-   * Update a dictionary version
-   */
-  async updateVersion(projectId: string, version: number, updateData: any): Promise<{ status: string }> {
-    return apiClient.put(`/api/v1/projects/${encodeURIComponent(projectId)}/versions/${version}`, updateData);
-  }
+  async get(projectId: string, version: number): Promise<{ version: any; dictionary: BackendDictionary | null }> {
+    const res = await request<any>(`/api/v1/projects/${projectId}/versions/${version}`, "GET");
+    const data = unwrapData(res) as any;
+    return { version: data?.version, dictionary: data?.dictionary ?? null };
+  },
+
+  create: (projectId: string, payload: any) => request(`/api/v1/projects/${projectId}/versions`, "POST", payload),
+  update: (projectId: string, version: number, payload: any) => request(`/api/v1/projects/${projectId}/versions/${version}`, "PUT", payload),
+  remove: (projectId: string, version: number) => request(`/api/v1/projects/${projectId}/versions/${version}`, "DELETE"),
 };
 
-// Schema API (keeping for backward compatibility if needed)
-export const schemaApi = {
-  /**
-   * Get global schema
-   */
-  async getGlobalSchema(): Promise<any> {
-    return apiClient.get('/schema');
-  }
+// ---------- API: Tables (paths reflect backend) ----------
+export const tablesApi = {
+  list: (projectId: string, version: number, schema_name = "public") =>
+    request(`/api/v1/tables/projects/${projectId}/versions/${version}/tables?schema_name=${encodeURIComponent(schema_name)}`, "GET"),
+
+  create: (projectId: string, version: number, payload: any) =>
+    request(`/api/v1/tables/projects/${projectId}/versions/${version}/tables`, "POST", payload),
+
+  get: (projectId: string, version: number, table_name: string, schema_name = "public") =>
+    request(`/api/v1/tables/projects/${projectId}/versions/${version}/tables/${encodeURIComponent(table_name)}?schema_name=${encodeURIComponent(schema_name)}`, "GET"),
+
+  patch: (projectId: string, version: number, table_name: string, payload: any) =>
+    request(`/api/v1/tables/projects/${projectId}/versions/${version}/tables/${encodeURIComponent(table_name)}`, "PATCH", payload),
+
+  remove: (projectId: string, version: number, table_name: string, schema_name = "public") =>
+    request(`/api/v1/tables/projects/${projectId}/versions/${version}/tables/${encodeURIComponent(table_name)}?schema_name=${encodeURIComponent(schema_name)}`, "DELETE"),
 };
 
-// Export API client instance for custom requests
-export { apiClient };
-
-// Default export with all APIs
-const api = {
-  auth: authApi,
-  user: userApi,
-  projects: projectsApi,
-  schema: schemaApi,
-  versions: versionsApi,
-  client: apiClient
+// ---------- API: Health ----------
+export const healthApi = {
+  root: () => request("/", "GET"),
+  health: () => request("/health", "GET"),
 };
-
-// Helper function to get first name from full name
-export const getFirstName = (fullName: string | null | undefined): string => {
-  if (!fullName || fullName.trim() === '') return 'User';
-  return fullName.split(' ')[0] || 'User';
-};
-
-export default api;

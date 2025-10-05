@@ -279,15 +279,16 @@ async def get_latest_version(
         if not verify_project_access(project_id, user_id, supabase_client):
             raise HTTPException(status_code=403, detail="Access denied to this project")
         
-        # Get latest version from Supabase
+        # Get latest version from Supabase without raising if none
         latest = supabase_client.table("dictionary_versions") \
             .select("*") \
             .eq("project_id", project_id) \
             .eq("is_latest", True) \
-            .single() \
+            .limit(1) \
             .execute()
-        
-        if not latest.data:
+
+        rows = latest.data or []
+        if len(rows) == 0:
             # No versions exist, return empty response
             return success_response(
                 data={
@@ -296,13 +297,15 @@ async def get_latest_version(
                 },
                 message="No versions found for this project"
             )
+
+        latest_row = rows[0]
         
         # Get dictionary from MongoDB
         mongodb = get_mongodb()
         if mongodb is None:
             raise DatabaseError("MongoDB connection not available")
         
-        dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(latest.data["mongo_id"])})
+        dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(latest_row["mongo_id"])})
         
         if dictionary:
             # Convert ObjectId to string
@@ -315,7 +318,7 @@ async def get_latest_version(
         
         return success_response(
             data={
-                "version": latest.data,
+                "version": latest_row,
                 "dictionary": dictionary
             },
             message="Latest version retrieved successfully"

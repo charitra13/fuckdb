@@ -58,11 +58,20 @@ cd ../..
 
 ## 🔧 Environment Configuration
 
-1. **Backend Environment**: Update `apps/backend/.env` with your Supabase credentials:
+1. **Backend Environment**: Update `apps/backend/.env.local` with your Supabase credentials:
    ```bash
    SUPABASE_URL=https://your-project.supabase.co
    SUPABASE_ANON_KEY=your-anon-key
-   # ... other variables
+   SUPABASE_JWT_SECRET=your-jwt-secret
+   SUPABASE_SERVICE_ROLE_KEY=your-service-role (optional)
+   ENVIRONMENT=development
+   DEBUG=true
+   ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+   ```
+
+2. **Frontend Environment** (optional): By default, the frontend proxies `/api/*` to the backend via Next.js rewrites, enabling cookie-based auth. If you prefer direct calls, set:
+   ```bash
+   NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
    ```
 
 ## 🎯 Development
