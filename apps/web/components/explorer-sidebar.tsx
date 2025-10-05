@@ -13,9 +13,11 @@ interface ExplorerSidebarProps {
   schemas: Record<string, Schema>
   onTableClick: (schemaName: string, tableName: string, table: Table) => void
   activeTableId: string | null
+  version?: number | null
+  onCreateVersion?: () => void
 }
 
-export function ExplorerSidebar({ project, schemas, onTableClick, activeTableId }: ExplorerSidebarProps) {
+export function ExplorerSidebar({ project, schemas, onTableClick, activeTableId, version, onCreateVersion }: ExplorerSidebarProps) {
   const [expandedSchemas, setExpandedSchemas] = useState<Set<string>>(new Set(Object.keys(schemas)))
 
   const toggleSchema = (schemaName: string) => {
@@ -30,11 +32,19 @@ export function ExplorerSidebar({ project, schemas, onTableClick, activeTableId 
 
   return (
     <div className="flex h-full flex-col bg-sidebar">
-      <div className="border-b border-sidebar-border p-4">
+      <div className="border-b border-sidebar-border p-4 space-y-2">
         <h2 className="font-semibold text-sidebar-foreground text-balance">{project.name}</h2>
         <p className="text-xs text-sidebar-foreground/60 line-clamp-2 text-pretty leading-relaxed">
           {project.description}
         </p>
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] text-sidebar-foreground/60">Version: {version ?? "—"}</span>
+          {onCreateVersion && (
+            <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={onCreateVersion}>
+              New Version
+            </Button>
+          )}
+        </div>
       </div>
 
       <ScrollArea className="flex-1">

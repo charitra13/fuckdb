@@ -26,23 +26,42 @@ export default function ExplorerPage({ params }: { params: { projectId: string }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const [versionRow, setVersionRow] = useState<any | null>(null)
+
+  async function refreshLatest() {
+    const latest = await versionsApi.latest(params.projectId)
+    setVersionRow(latest.version ?? null)
+    if (latest.dictionary) {
+      setSchemas(mapDictionaryToSchemasUI(latest.dictionary))
+    } else {
+      setSchemas({})
+    }
+  }
+
+  async function createNewVersion() {
+    try {
+      setLoading(true)
+      const name = `Version ${new Date().toISOString()}`
+      const description = "Created from UI"
+      await versionsApi.create(params.projectId, { name, description })
+      await refreshLatest()
+    } catch (e) {
+      const msg = typeof e === 'object' && e && 'message' in e ? String((e as { message?: unknown }).message) : 'Failed to create version'
+      setError(msg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   useEffect(() => {
     let mounted = true
     ;(async () => {
       try {
         setLoading(true)
-        const [p, latest] = await Promise.all([
-          projectsApi.get(params.projectId),
-          versionsApi.latest(params.projectId),
-        ])
+        const p = await projectsApi.get(params.projectId)
         if (!mounted) return
         setProject(p)
-        if (latest.dictionary) {
-          setSchemas(mapDictionaryToSchemasUI(latest.dictionary))
-        } else {
-          // No dictionary found
-          setSchemas({})
-        }
+        await refreshLatest()
       } catch (e: unknown) {
         if (!mounted) return
         const msg = typeof e === 'object' && e && 'message' in e ? String((e as { message?: unknown }).message) : 'Failed to load project'
@@ -106,7 +125,10 @@ export default function ExplorerPage({ params }: { params: { projectId: string }
           <div className="flex flex-1 items-center justify-center text-center text-sm text-muted-foreground">
             <div>
               <p>No dictionary versions found for this project yet.</p>
-              <p className="mt-1">Create a version from the backend or upcoming UI to start exploring tables.</p>
+              <p className="mt-1">Create your first version to start exploring tables.</p>
+              <div className="mt-3 flex justify-center">
+                <Button size="sm" onClick={createNewVersion}>Create Version</Button>
+              </div>
             </div>
           </div>
         )}
@@ -126,12 +148,14 @@ export default function ExplorerPage({ params }: { params: { projectId: string }
                 transition={{ duration: 0.2 }}
                 className="h-full w-[280px]"
               >
-                {project && Object.keys(schemas).length > 0 ? (
+                {project ? (
                   <ExplorerSidebar
                     project={project}
                     schemas={schemas}
                     onTableClick={handleTableClick}
                     activeTableId={activeTab}
+                    version={versionRow?.version ?? null}
+                    onCreateVersion={createNewVersion}
                   />
                 ) : (
                   <div className="p-4 text-sm text-muted-foreground">Loading schema...</div>
