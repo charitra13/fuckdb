@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { notFound } from "next/navigation"
+import { CreateTableDialog } from "@/components/create-table-dialog"
+import { EditTableDialog } from "@/components/edit-table-dialog"
+import { DeleteTableDialog } from "@/components/delete-table-dialog"
 
 interface OpenTab {
   id: string
@@ -26,7 +29,7 @@ export default function ExplorerPage({ params }: { params: { projectId: string }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [versionRow, setVersionRow] = useState<any | null>(null)
+  const [versionRow, setVersionRow] = useState<{ version: number } | null>(null)
 
   async function refreshLatest() {
     const latest = await versionsApi.latest(params.projectId)
@@ -73,7 +76,7 @@ export default function ExplorerPage({ params }: { params: { projectId: string }
     return () => {
       mounted = false
     }
-  }, [params.projectId])
+  }, [params.projectId, refreshLatest as unknown as never])
 
   const noVersion = !loading && (!!project && Object.keys(schemas).length === 0)
 
@@ -82,6 +85,10 @@ export default function ExplorerPage({ params }: { params: { projectId: string }
   const [openTabs, setOpenTabs] = useState<OpenTab[]>([])
   const [activeTab, setActiveTab] = useState<string | null>(null)
   const [selectedColumn, setSelectedColumn] = useState<{ column: Column; tableName: string } | null>(null)
+  const [creatingTable, setCreatingTable] = useState(false)
+  const [editingTable, setEditingTable] = useState<Table | null>(null)
+  const [deletingTable, setDeletingTable] = useState<string | null>(null)
+  const [activeSchemaName, setActiveSchemaName] = useState<string | null>(null)
 
   const handleTableClick = (schemaName: string, tableName: string, table: Table) => {
     const tabId = `${schemaName}.${tableName}`
@@ -92,6 +99,7 @@ export default function ExplorerPage({ params }: { params: { projectId: string }
     } else {
       const newTab: OpenTab = { id: tabId, schemaName, tableName, table }
       setOpenTabs([...openTabs, newTab])
+      setActiveSchemaName(schemaName)
       setActiveTab(tabId)
     }
   }
@@ -189,38 +197,55 @@ export default function ExplorerPage({ params }: { params: { projectId: string }
           ) : (
             <Tabs value={activeTab || undefined} onValueChange={setActiveTab} className="flex flex-1 flex-col">
               <div className="border-b border-border">
-                <TabsList className="h-auto w-full justify-start rounded-none border-0 bg-transparent p-0">
-                  <ScrollArea className="w-full">
-                    <div className="flex">
-                      {openTabs.map((tab) => (
-                        <TabsTrigger
-                          key={tab.id}
-                          value={tab.id}
-                          className="group relative rounded-none border-r border-border data-[state=active]:bg-muted"
-                        >
-                          <span className="font-mono text-xs">{tab.id}</span>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleCloseTab(tab.id)
-                            }}
-                            className="ml-2 h-4 w-4 p-0 opacity-0 transition-opacity group-hover:opacity-100"
+                <div className="flex items-center justify-between">
+                  <TabsList className="h-auto w-full justify-start rounded-none border-0 bg-transparent p-0">
+                    <ScrollArea className="w-full">
+                      <div className="flex">
+                        {openTabs.map((tab) => (
+                          <TabsTrigger
+                            key={tab.id}
+                            value={tab.id}
+                            className="group relative rounded-none border-r border-border data-[state=active]:bg-muted"
                           >
-                            <X className="h-3 w-3" />
-                          </Button>
-                        </TabsTrigger>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                </TabsList>
+                            <span className="font-mono text-xs">{tab.id}</span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleCloseTab(tab.id)
+                              }}
+                              className="ml-2 h-4 w-4 p-0 opacity-0 transition-opacity group-hover:opacity-100"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </TabsTrigger>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </TabsList>
+                  <div className="pr-2">
+                    <Button size="sm" variant="outline" disabled={!versionRow} onClick={() => setCreatingTable(true)}>
+                      New Table
+                    </Button>
+                  </div>
+                </div>
               </div>
 
               <div className="flex-1 overflow-hidden">
                 {openTabs.map((tab) => (
                   <TabsContent key={tab.id} value={tab.id} className="h-full m-0 p-0">
-                    <SchemaTable table={tab.table} onColumnClick={handleColumnClick} />
+                    <div className="relative">
+                      <div className="absolute right-3 top-3 z-10 flex gap-2">
+                        <Button size="sm" variant="outline" onClick={() => setEditingTable(tab.table)}>
+                          Edit Table
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => setDeletingTable(tab.table.name)}>
+                          Delete Table
+                        </Button>
+                      </div>
+                      <SchemaTable table={tab.table} onColumnClick={handleColumnClick} />
+                    </div>
                   </TabsContent>
                 ))}
               </div>
@@ -262,6 +287,34 @@ export default function ExplorerPage({ params }: { params: { projectId: string }
           </AnimatePresence>
         </motion.div>
       </div>
+
+      {/* Table dialogs */}
+      <CreateTableDialog
+        open={creatingTable}
+        onOpenChange={(o) => setCreatingTable(o)}
+        projectId={params.projectId}
+        version={versionRow?.version ?? 0}
+        schemas={schemas}
+        onCreated={refreshLatest}
+      />
+      <EditTableDialog
+        open={!!editingTable}
+        onOpenChange={(o) => !o && setEditingTable(null)}
+        projectId={params.projectId}
+        version={versionRow?.version ?? 0}
+        schemaName={activeSchemaName || "public"}
+        table={editingTable}
+        onUpdated={refreshLatest}
+      />
+      <DeleteTableDialog
+        open={!!deletingTable}
+        onOpenChange={(o) => !o && setDeletingTable(null)}
+        projectId={params.projectId}
+        version={versionRow?.version ?? 0}
+        schemaName={activeSchemaName || "public"}
+        tableName={deletingTable}
+        onDeleted={refreshLatest}
+      />
     </div>
   )
 }

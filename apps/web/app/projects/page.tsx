@@ -5,10 +5,13 @@ import { motion } from "framer-motion"
 import { Navbar } from "@/components/navbar"
 import { ProjectCard } from "@/components/project-card"
 import { CreateProjectDialog } from "@/components/create-project-dialog"
+import { EditProjectDialog } from "@/components/edit-project-dialog"
+import { DeleteProjectDialog } from "@/components/delete-project-dialog"
 import { projectsApi, type Project } from "@/lib/api"
-import { Search, Plus } from "lucide-react"
+import { Search, Plus, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 
 const container = {
   hidden: { opacity: 0 },
@@ -31,6 +34,8 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Project | null>(null)
+  const [deleting, setDeleting] = useState<Project | null>(null)
 
   useEffect(() => {
     let mounted = true
@@ -105,7 +110,27 @@ export default function ProjectsPage() {
         >
           {filteredProjects.map((project) => (
             <motion.div key={project.id} variants={item}>
-              <ProjectCard project={project} />
+              <div className="relative">
+                <div className="absolute right-3 top-3 z-10">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="icon" variant="ghost" className="h-8 w-8">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40">
+                      <DropdownMenuItem onClick={() => setEditing(project)}>
+                        <Pencil className="mr-2 h-4 w-4" /> Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="text-destructive-foreground" onClick={() => setDeleting(project)}>
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+                <ProjectCard project={project} />
+              </div>
             </motion.div>
           ))}
           {loading && (
@@ -134,6 +159,20 @@ export default function ProjectsPage() {
         open={isCreateDialogOpen}
         onOpenChange={setIsCreateDialogOpen}
         onCreated={(p) => setProjects((prev) => [p, ...prev])}
+      />
+
+      <EditProjectDialog
+        open={!!editing}
+        onOpenChange={(o) => !o && setEditing(null)}
+        project={editing}
+        onUpdated={(p) => setProjects((prev) => prev.map((x) => (x.id === p.id ? p : x)))}
+      />
+
+      <DeleteProjectDialog
+        open={!!deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        project={deleting}
+        onDeleted={(id) => setProjects((prev) => prev.filter((x) => x.id !== id))}
       />
     </div>
   )

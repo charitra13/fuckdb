@@ -38,9 +38,14 @@ export function SchemaTable({ table, onColumnClick }: SchemaTableProps) {
         transition={{ duration: 0.3 }}
         className="border-b border-border p-4"
       >
-        <div className="mb-2 flex items-center gap-2">
-          <h2 className="font-mono text-xl font-bold">{table.name}</h2>
-          <Badge variant="secondary">{table.type}</Badge>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="font-mono text-xl font-bold">{table.name}</h2>
+            <Badge variant="secondary">{table.type}</Badge>
+          </div>
+          <div className="flex items-center gap-2">
+            {/* Consumers can overlay real actions with absolute positioned elements if needed */}
+          </div>
         </div>
         <p className="text-sm text-muted-foreground leading-relaxed">{table.description}</p>
       </motion.div>
