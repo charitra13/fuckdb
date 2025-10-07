@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Response, Depends, Request
 from pydantic import BaseModel, EmailStr
 from typing import Dict, Any, Optional
 from core.config import settings
-from core.db import supabase, get_authenticated_supabase
+from core.db import supabase, get_authenticated_supabase  # supabase used only for auth.sign_up/sign_in
 from core.security import (
     get_current_user, 
     set_auth_cookie, 

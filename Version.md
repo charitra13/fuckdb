@@ -1,5 +1,91 @@
 # Version History
 
+## Version 1.2.19 - Project Deletion Fix
+**Release Date**: October 7, 2025
+
+### Critical Bug Fixes
+1. **Incomplete Project Deletion**
+   - Fixed a critical bug where deleting a project did not delete the associated dictionaries from MongoDB.
+   - Now, when a project is deleted, all its dictionary versions are also removed from MongoDB.
+
+### Technical Details
+- **Files Modified**:
+  - `/apps/backend/api/v1/projects.py`: Updated the `delete_project` endpoint to include logic for deleting MongoDB documents.
+- **Deletion Flow**:
+  1. Fetches all `mongo_id`s for the project from the `dictionary_versions` table in Supabase.
+  2. Deletes all corresponding documents from the `dictionaries` collection in MongoDB.
+  3. Deletes the project from the `projects` table in Supabase, which cascades to `dictionary_versions`.
+
+### Impact
+- ✅ Prevents orphaned data in MongoDB.
+- ✅ Ensures data consistency between Supabase and MongoDB.
+- ✅ Improves data integrity and cleanup.
+
+---
+
+## Version 1.2.18 - MongoDB Schema Structure Fix for Dictionary Creation
+**Release Date**: October 5, 2025
+
+### Critical Bug Fixes
+1. **MongoDB Schema Validation Error**
+   - Fixed document validation failures when creating dictionary versions
+   - Error: `Document failed validation` with missing required fields
+   - Root cause: Incorrect schema structure in MongoDB documents
+
+2. **Schema Structure Standardization**
+   - Changed `schemas` field from single object to structured format:
+     - Old: `schemas: { name: "public", tables: [...] }`
+     - New: `schemas: { tables: [...], relationships: [] }`
+   - All tables now stored in flat array with `schema_name` property
+   - Simplified schema management and queries
+
+3. **ERD Structure Requirements**
+   - Fixed missing `nodes` and `edges` in ERD field
+   - ERD now properly initialized with required structure:
+     ```json
+     {
+       "nodes": [],
+       "edges": []
+     }
+     ```
+
+4. **Column Type Field**
+   - Ensured all columns have required `type` field
+   - Fixed validation error: `missingProperties: ['type']`
+
+### Technical Details
+- **Files Modified**:
+  - `/apps/backend/api/v1/projects.py`: Fixed initial dictionary creation
+  - `/apps/backend/api/v1/versions.py`: Fixed version creation and update logic
+  - `/apps/backend/api/v1/tables.py`: Updated table CRUD operations for new schema structure
+
+- **Schema Changes**:
+  - `schemas` field structure: `{ tables: [], relationships: [] }`
+  - Each table includes `schema_name` property for filtering
+  - ERD field always includes `nodes` and `edges` arrays
+  - Relationships stored at root level and in schemas for compatibility
+
+- **Backward Compatibility**:
+  - Code handles both old and new schema formats
+  - Graceful migration path for existing data
+  - No breaking changes to API endpoints
+
+### Impact
+- ✅ New projects can be created without validation errors
+- ✅ Dictionary versions save successfully to MongoDB
+- ✅ Schema Explorer works immediately after project creation
+- ✅ All table operations (create, update, delete) function correctly
+- ✅ ERD data properly structured for future visualization
+
+### MongoDB Validation Requirements Met
+- `schemas.tables`: Array of table objects with required fields
+- `schemas.relationships`: Array for schema-level relationships
+- `erd.nodes`: Array of node positions
+- `erd.edges`: Array of relationship edges
+- `relationships`: Root-level relationships array
+
+---
+
 ## Version 1.2.17 - Critical MongoDB Boolean Check Fix & Auto Dictionary Creation
 **Release Date**: October 2, 2025
 
@@ -1098,7 +1184,7 @@ Additional features to be implemented in future versions:
   - Added `CreateProjectRequest` Pydantic model with field validation
   - Name: required, 1-100 characters
   - Description: optional, max 500 characters
-- **New Endpoint**: `POST /projects`
+- **New Endpoint**: `POST /projects`:
   - Authenticated endpoint requiring valid JWT token
   - Validates project name and description length
   - Inserts project into Supabase with auto-generated UUID
@@ -1107,7 +1193,7 @@ Additional features to be implemented in future versions:
   - Comprehensive error handling (401, 400, 500)
 
 ### Frontend API Changes (`apps/web/lib/api.ts`)
-- **New Method**: `projectsApi.createProject(name, description)`
+- **New Method**: `projectsApi.createProject(name, description)`:
   - POST request to /projects endpoint
   - Type-safe with TypeScript interfaces
   - Returns created project with status response
@@ -1510,25 +1596,25 @@ This version completes the major UI/UX overhaul of FuckDB:
 
 ### New Directory Structure
 ```
-apps/backend/
-├── main.py                  # FastAPI entrypoint (simplified)
-├── core/                    # Core configurations
-│   ├── config.py           # Environment variable management
-│   ├── db.py               # Database connections (Supabase + MongoDB)
-│   ├── security.py         # JWT and authentication utilities
-│   └── logger.py           # Structured logging setup
-├── api/                    # API routers
-│   └── v1/                 # Version 1 APIs
-│       ├── auth.py         # Authentication endpoints
-│       ├── projects.py     # Project CRUD operations
-│       ├── versions.py     # Dictionary version management
-│       ├── tables.py       # Table-level operations
-│       ├── columns.py      # Column-level operations
-│       ├── erd.py          # ERD layout management
-│       └── import_export.py # Import/Export functionality
-└── utils/                   # Utility modules
-    ├── response.py         # Standardized API responses
-    └── errors.py           # Custom exceptions and handlers
+apps/backend/\
+├── main.py                  # FastAPI entrypoint (simplified)\
+├── core/                    # Core configurations\
+│   ├── config.py           # Environment variable management\
+│   ├── db.py               # Database connections (Supabase + MongoDB)\
+│   ├── security.py         # JWT and authentication utilities\
+│   └── logger.py           # Structured logging setup\
+├── api/                    # API routers\
+│   └── v1/                 # Version 1 APIs\
+│       ├── auth.py         # Authentication endpoints\
+│       ├── projects.py     # Project CRUD operations\
+│       ├── versions.py     # Dictionary version management\
+│       ├── tables.py       # Table-level operations\
+│       ├── columns.py      # Column-level operations\
+│       ├── erd.py          # ERD layout management\
+│       └── import_export.py # Import/Export functionality\
+└── utils/                   # Utility modules\
+    ├── response.py         # Standardized API responses\
+    └── errors.py           # Custom exceptions and handlers\
 ```
 
 ### Core Module Implementation
@@ -1711,29 +1797,29 @@ apps/backend/
 ### Technical Implementation
 
 #### Frontend Changes (`apps/web/app/projects/[id]/explorer/page.tsx`)
-- **New Function**: `createInitialVersion()`
+- **New Function**: `createInitialVersion()`:
   - Automatically creates first dictionary version with default schema
   - Properly handles API response and state updates
   - Error handling for failed creation attempts
 
-- **Enhanced Function**: `loadDictionary()`
+- **Enhanced Function**: `loadDictionary()`:
   - Catches 404 errors and triggers initial version creation
   - Handles both empty response and error scenarios
   - Maintains loading states throughout async operations
 
-- **Enhanced Function**: `handleSaveChanges()`
+- **Enhanced Function**: `handleSaveChanges()`:
   - Validates dictionary exists before attempting save
   - Creates initial version if needed before saving
   - Uses proper version number from state
 
-- **New Function**: `handleCreateSchema()`
+- **New Function**: `handleCreateSchema()`:
   - Generates unique schema names to avoid conflicts
   - Creates schema with proper structure
   - Persists to backend immediately
   - Updates local state optimistically
 
 #### Component Changes (`apps/web/components/explorer/SchemaNavigation.tsx`)
-- **New Prop**: `onCreateSchema?: () => void`
+- **New Prop**: `onCreateSchema?: () => void`:
   - Optional callback for schema creation
   - Properly typed for TypeScript safety
   - Connected to Create Schema button onClick handler
@@ -1744,7 +1830,7 @@ apps/backend/
   - Only visible when no schemas exist
 
 #### API Client Updates (`apps/web/lib/api.ts`)
-- **New API Section**: `versionsApi`
+- **New API Section**: `versionsApi`:
   - `getLatestVersion(projectId)`: Fetch latest dictionary version
   - `createVersion(projectId, versionData)`: Create new version
   - `updateVersion(projectId, version, updateData)`: Update existing version
@@ -1921,4 +2007,3 @@ When a project's first dictionary version is created:
 - ✅ Zero breaking changes
 - ✅ Reduced technical debt
 - ✅ Better maintainability
-

@@ -180,7 +180,10 @@ async def create_version(
         # Handle base version copying
         schemas = version_data.schemas if version_data.schemas else create_initial_schema()
         relationships = []
-        erd = {}
+        erd = {
+            "nodes": [],
+            "edges": []
+        }
         
         if version_data.base_version:
             # Copy from existing version
@@ -194,23 +197,43 @@ async def create_version(
             if base_version_data.data:
                 base_mongo_doc = mongodb.dictionaries.find_one({"_id": ObjectId(base_version_data.data["mongo_id"])})
                 if base_mongo_doc:
-                    schemas = base_mongo_doc.get("schemas", schemas)
+                    # If copying from base version, use its structure
+                    schemas_data = base_mongo_doc.get("schemas", {})
                     relationships = base_mongo_doc.get("relationships", [])
-                    erd = base_mongo_doc.get("erd", {})
+                    erd = base_mongo_doc.get("erd", {"nodes": [], "edges": []})
+        
+        # Convert schemas to proper format for MongoDB
+        if schemas and isinstance(schemas, list) and hasattr(schemas[0], 'model_dump'):
+            # schemas is a list of Schema objects - extract all tables
+            all_tables = []
+            for schema in schemas:
+                all_tables.extend([table.model_dump(by_alias=True, exclude_none=True) for table in schema.tables])
+            schemas_dict = {
+                "tables": all_tables,
+                "relationships": []
+            }
+        elif isinstance(schemas, dict):
+            # Already in dict format (from base version)
+            schemas_dict = schemas
+        else:
+            # Empty or invalid
+            schemas_dict = {
+                "tables": [],
+                "relationships": []
+            }
         
         # Create dictionary document for MongoDB
         dictionary_doc = {
-            "project_id": project_id,
+            "projectId": project_id,
             "version": next_version,
             "name": version_data.name,
             "description": version_data.description,
-            "schemas": [s.model_dump() if hasattr(s, 'model_dump') else s for s in schemas],
+            "schemas": schemas_dict,
             "relationships": relationships,
             "erd": erd,
             "metadata": {},
             "created_at": datetime.utcnow(),
-            "updated_at": datetime.utcnow(),
-            "created_by": user_id
+            "updated_at": datetime.utcnow()
         }
         
         # Insert into MongoDB
@@ -233,8 +256,7 @@ async def create_version(
             "description": version_data.description,
             "is_latest": True,
             "metadata": {},
-            "created_at": datetime.utcnow().isoformat(),
-            "created_by": user_id
+            "created_at": datetime.utcnow().isoformat()
         }
         
         supabase_result = supabase_client.table("dictionary_versions").insert(version_metadata).execute()
@@ -437,11 +459,33 @@ async def update_version(
             mongo_updates = {"updated_at": datetime.utcnow()}
             
             if update_data.schemas is not None:
-                mongo_updates["schemas"] = [s.model_dump() for s in update_data.schemas]
+                # Convert schemas to proper format for MongoDB
+                if update_data.schemas and isinstance(update_data.schemas, list):
+                    all_tables = []
+                    for schema in update_data.schemas:
+                        if hasattr(schema, 'tables'):
+                            all_tables.extend([table.model_dump(by_alias=True, exclude_none=True) if hasattr(table, 'model_dump') else table for table in schema.tables])
+                    mongo_updates["schemas"] = {
+                        "tables": all_tables,
+                        "relationships": []
+                    }
+                else:
+                    mongo_updates["schemas"] = {
+                        "tables": [],
+                        "relationships": []
+                    }
             if update_data.relationships is not None:
-                mongo_updates["relationships"] = [r.model_dump() for r in update_data.relationships]
+                mongo_updates["relationships"] = [r.model_dump(by_alias=True, exclude_none=True) if hasattr(r, 'model_dump') else r for r in update_data.relationships]
             if update_data.erd is not None:
-                mongo_updates["erd"] = update_data.erd.model_dump()
+                erd_data = update_data.erd.model_dump(by_alias=True, exclude_none=True) if hasattr(update_data.erd, 'model_dump') else update_data.erd
+                # Ensure ERD has required fields
+                if not isinstance(erd_data, dict):
+                    erd_data = {"nodes": [], "edges": []}
+                if "nodes" not in erd_data:
+                    erd_data["nodes"] = []
+                if "edges" not in erd_data:
+                    erd_data["edges"] = []
+                mongo_updates["erd"] = erd_data
             if update_data.metadata is not None:
                 mongo_updates["metadata"] = update_data.metadata
             if update_data.name:

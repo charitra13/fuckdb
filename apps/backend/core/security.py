@@ -7,7 +7,9 @@ import jwt
 from typing import Optional, Dict, Any
 from fastapi import HTTPException, Request, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from supabase import Client
 from .config import settings
+from .db import get_authenticated_supabase
 import logging
 
 logger = logging.getLogger(__name__)
@@ -211,3 +213,35 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     except ImportError:
         logger.warning("bcrypt not installed. Password verification not available.")
         return plain_password == hashed_password
+
+
+def get_user_supabase(request: Request) -> Client:
+    """
+    Get authenticated Supabase client for the current user from request.
+    Extracts JWT token from cookies or Authorization header.
+    
+    Args:
+        request: FastAPI Request object
+        
+    Returns:
+        Authenticated Supabase client
+        
+    Raises:
+        HTTPException: If no valid authentication token found
+    """
+    # Try to get token from cookie first
+    jwt_token = request.cookies.get("session")
+    
+    # Fall back to Authorization header
+    if not jwt_token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            jwt_token = auth_header.split(" ")[1]
+    
+    if not jwt_token:
+        raise HTTPException(
+            status_code=401,
+            detail="No authentication token found"
+        )
+    
+    return get_authenticated_supabase(jwt_token)

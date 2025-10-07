@@ -223,7 +223,16 @@ export const versionsApi = {
   async latest(projectId: string): Promise<{ version: any | null; dictionary: BackendDictionary | null }> {
     const res = await request<any>(`/api/v1/projects/${projectId}/versions/latest`, "GET");
     const data = unwrapData(res) as any;
-    return { version: data?.version ?? null, dictionary: data?.dictionary ?? null };
+    
+    // Better error handling and data validation
+    if (!data) {
+      return { version: null, dictionary: null };
+    }
+    
+    return { 
+      version: data?.version ?? null, 
+      dictionary: data?.dictionary ?? null 
+    };
   },
 
   async get(projectId: string, version: number): Promise<{ version: any; dictionary: BackendDictionary | null }> {

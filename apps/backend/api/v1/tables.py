@@ -110,10 +110,16 @@ async def list_tables(
         
         # Extract tables from the specified schema
         tables = []
-        for schema in dictionary.get("schemas", []):
-            if schema.get("name") == schema_name:
-                tables = schema.get("tables", [])
-                break
+        schemas_data = dictionary.get("schemas", {})
+        
+        # Handle the new structure where schemas is a dict with tables array
+        if isinstance(schemas_data, dict) and "tables" in schemas_data:
+            # Filter tables by schema_name if provided
+            all_tables = schemas_data.get("tables", [])
+            if schema_name:
+                tables = [t for t in all_tables if t.get("schema_name") == schema_name]
+            else:
+                tables = all_tables
         
         return success_response(
             data={
@@ -163,29 +169,19 @@ async def create_table(
             raise NotFoundError("Dictionary not found in MongoDB")
         
         # Check if table already exists
-        schemas = dictionary.get("schemas", [])
-        target_schema = None
-        for schema in schemas:
-            if schema.get("name") == table_data.schema_name:
-                target_schema = schema
-                # Check for duplicate table name
-                for table in schema.get("tables", []):
-                    if table.get("name") == table_data.name:
-                        raise ConflictError(f"Table '{table_data.name}' already exists in schema '{table_data.schema_name}'")
-                break
+        schemas_data = dictionary.get("schemas", {})
         
-        # Create schema if it doesn't exist
-        if not target_schema:
-            target_schema = {
-                "name": table_data.schema_name,
-                "description": f"Schema {table_data.schema_name}",
-                "tables": [],
-                "is_collapsed": False
-            }
-            schemas.append(target_schema)
+        # Ensure schemas_data has the correct structure
+        if not isinstance(schemas_data, dict) or "tables" not in schemas_data:
+            schemas_data = {"tables": [], "relationships": []}
+        
+        # Check for duplicate table name
+        for table in schemas_data.get("tables", []):
+            if table.get("name") == table_data.name and table.get("schema_name") == table_data.schema_name:
+                raise ConflictError(f"Table '{table_data.name}' already exists in schema '{table_data.schema_name}'")
         
         # Create new table
-        new_table = table_data.model_dump()
+        new_table = table_data.model_dump(by_alias=True, exclude_none=True)
         
         # Add default columns if none provided
         if not new_table.get("columns"):
@@ -201,15 +197,15 @@ async def create_table(
                 }
             ]
         
-        # Add the table to the schema
-        target_schema["tables"].append(new_table)
+        # Add the table to the schemas
+        schemas_data["tables"].append(new_table)
         
         # Update MongoDB
         result = mongodb.dictionaries.update_one(
             {"_id": ObjectId(mongo_id)},
             {
                 "$set": {
-                    "schemas": schemas,
+                    "schemas": schemas_data,
                     "updated_at": datetime.utcnow()
                 }
             }
@@ -267,29 +263,30 @@ async def update_table(
             raise NotFoundError("Dictionary not found in MongoDB")
         
         # Find and update the table
-        schemas = dictionary.get("schemas", [])
+        schemas_data = dictionary.get("schemas", {})
         table_found = False
         
-        for schema in schemas:
-            if schema.get("name") == schema_name:
-                tables = schema.get("tables", [])
-                for i, table in enumerate(tables):
-                    if table.get("name") == table_name:
-                        # Update table properties
-                        updated_table = table_data.model_dump()
-                        # Preserve existing columns if not provided
-                        if "columns" not in updated_table or not updated_table["columns"]:
-                            updated_table["columns"] = table.get("columns", [])
-                        
-                        # Check if renaming to an existing table name
-                        if updated_table["name"] != table_name:
-                            for other_table in tables:
-                                if other_table.get("name") == updated_table["name"]:
-                                    raise ConflictError(f"Table '{updated_table['name']}' already exists")
-                        
-                        tables[i] = updated_table
-                        table_found = True
-                        break
+        # Ensure schemas_data has the correct structure
+        if not isinstance(schemas_data, dict) or "tables" not in schemas_data:
+            raise NotFoundError(f"Table '{table_name}' not found in schema '{schema_name}'")
+        
+        tables = schemas_data.get("tables", [])
+        for i, table in enumerate(tables):
+            if table.get("name") == table_name and table.get("schema_name") == schema_name:
+                # Update table properties
+                updated_table = table_data.model_dump(by_alias=True, exclude_none=True)
+                # Preserve existing columns if not provided
+                if "columns" not in updated_table or not updated_table["columns"]:
+                    updated_table["columns"] = table.get("columns", [])
+                
+                # Check if renaming to an existing table name
+                if updated_table["name"] != table_name:
+                    for other_table in tables:
+                        if other_table.get("name") == updated_table["name"] and other_table.get("schema_name") == schema_name:
+                            raise ConflictError(f"Table '{updated_table['name']}' already exists")
+                
+                tables[i] = updated_table
+                table_found = True
                 break
         
         if not table_found:
@@ -300,7 +297,7 @@ async def update_table(
             {"_id": ObjectId(mongo_id)},
             {
                 "$set": {
-                    "schemas": schemas,
+                    "schemas": schemas_data,
                     "updated_at": datetime.utcnow()
                 }
             }
@@ -310,7 +307,7 @@ async def update_table(
             raise DatabaseError("Failed to update table")
         
         return success_response(
-            data={"table": table_data.model_dump()},
+            data={"table": table_data.model_dump(by_alias=True, exclude_none=True)},
             message=f"Table '{table_name}' updated successfully"
         )
     
@@ -357,18 +354,19 @@ async def delete_table(
             raise NotFoundError("Dictionary not found in MongoDB")
         
         # Find and remove the table
-        schemas = dictionary.get("schemas", [])
+        schemas_data = dictionary.get("schemas", {})
         table_found = False
         deleted_table = None
         
-        for schema in schemas:
-            if schema.get("name") == schema_name:
-                tables = schema.get("tables", [])
-                for i, table in enumerate(tables):
-                    if table.get("name") == table_name:
-                        deleted_table = tables.pop(i)
-                        table_found = True
-                        break
+        # Ensure schemas_data has the correct structure
+        if not isinstance(schemas_data, dict) or "tables" not in schemas_data:
+            raise NotFoundError(f"Table '{table_name}' not found in schema '{schema_name}'")
+        
+        tables = schemas_data.get("tables", [])
+        for i, table in enumerate(tables):
+            if table.get("name") == table_name and table.get("schema_name") == schema_name:
+                deleted_table = tables.pop(i)
+                table_found = True
                 break
         
         if not table_found:
@@ -386,7 +384,7 @@ async def delete_table(
             {"_id": ObjectId(mongo_id)},
             {
                 "$set": {
-                    "schemas": schemas,
+                    "schemas": schemas_data,
                     "relationships": updated_relationships,
                     "updated_at": datetime.utcnow()
                 }

@@ -11,8 +11,8 @@ from uuid import UUID, uuid4
 from bson import ObjectId
 from pymongo.errors import PyMongoError
 from core.config import settings
-from core.db import supabase, get_mongodb
-from core.security import get_current_user, get_user_id
+from core.db import get_mongodb
+from core.security import get_current_user, get_user_id, get_user_supabase
 from core.logger import get_logger
 from models.dictionary import Schema, Table, Column, TableType, ColumnKey
 
@@ -24,10 +24,15 @@ router = APIRouter()
 # =============================
 # Helper Functions
 # =============================
-def create_initial_dictionary(project_id: str, user_id: str) -> Optional[str]:
+def create_initial_dictionary(project_id: str, user_id: str, supabase_client) -> Optional[str]:
     """
     Create an initial dictionary version for a new project.
     Returns the mongo_id of the created dictionary.
+    
+    Args:
+        project_id: Project UUID
+        user_id: User UUID
+        supabase_client: Authenticated Supabase client for RLS operations
     """
     try:
         # Get MongoDB instance
@@ -75,23 +80,22 @@ def create_initial_dictionary(project_id: str, user_id: str) -> Optional[str]:
         
         # Create dictionary document
         dictionary_doc = {
-            "project_id": project_id,
+            "projectId": project_id,
             "version": 1,
             "name": "Initial Version",
             "description": "Automatically created initial version",
-            "schemas": [default_schema.model_dump()],
+            "schemas": {
+                "tables": [table.model_dump(by_alias=True, exclude_none=True) for table in default_schema.tables],
+                "relationships": []
+            },
             "relationships": [],
             "erd": {
                 "nodes": [],
-                "edges": [],
-                "zoom": 1.0,
-                "pan_x": 0,
-                "pan_y": 0
+                "edges": []
             },
             "metadata": {},
             "created_at": datetime.utcnow(),
-            "updated_at": datetime.utcnow(),
-            "created_by": user_id
+            "updated_at": datetime.utcnow()
         }
         
         # Insert into MongoDB
@@ -108,11 +112,10 @@ def create_initial_dictionary(project_id: str, user_id: str) -> Optional[str]:
             "description": "Automatically created initial version",
             "is_latest": True,
             "metadata": {},
-            "created_at": datetime.utcnow().isoformat(),
-            "created_by": user_id
+            "created_at": datetime.utcnow().isoformat()
         }
         
-        supabase.table("dictionary_versions").insert(version_metadata).execute()
+        supabase_client.table("dictionary_versions").insert(version_metadata).execute()
         
         logger.info(f"Initial dictionary created for project {project_id}")
         return mongo_id
@@ -188,9 +191,10 @@ def list_projects(
     """
     try:
         user_id = get_user_id(user)
+        supabase_client = get_user_supabase(request)
         
         # Fetch projects from Supabase
-        query = supabase.table("projects").select("*").eq("owner_id", user_id)
+        query = supabase_client.table("projects").select("*").eq("owner_id", user_id)
         
         # Apply pagination
         if offset > 0:
@@ -244,6 +248,7 @@ def create_project(
     """
     try:
         user_id = get_user_id(user)
+        supabase_client = get_user_supabase(request)
         
         # Prepare project data
         new_project = {
@@ -253,7 +258,7 @@ def create_project(
         }
         
         # Insert into Supabase
-        response = supabase.table("projects").insert(new_project).execute()
+        response = supabase_client.table("projects").insert(new_project).execute()
         
         if not response.data or len(response.data) == 0:
             raise HTTPException(status_code=500, detail="Failed to create project")
@@ -263,7 +268,7 @@ def create_project(
         logger.info(f"Project created: {created_project['id']} by user {user_id}")
         
         # Create initial dictionary for the project
-        mongo_id = create_initial_dictionary(created_project["id"], user_id)
+        mongo_id = create_initial_dictionary(created_project["id"], user_id, supabase_client)
         if mongo_id:
             logger.info(f"Initial dictionary created for project {created_project['id']}")
         else:
@@ -300,9 +305,10 @@ def get_project(
     """
     try:
         user_id = get_user_id(user)
+        supabase_client = get_user_supabase(request)
         
         # Fetch project with ownership check
-        response = supabase.table("projects").select("*").eq("id", project_id).eq("owner_id", user_id).single().execute()
+        response = supabase_client.table("projects").select("*").eq("id", project_id).eq("owner_id", user_id).single().execute()
         
         if not response.data:
             raise HTTPException(status_code=404, detail=f"Project not found")
@@ -341,9 +347,10 @@ def update_project(
     """
     try:
         user_id = get_user_id(user)
+        supabase_client = get_user_supabase(request)
         
         # Check project ownership
-        existing = supabase.table("projects").select("id").eq("id", project_id).eq("owner_id", user_id).single().execute()
+        existing = supabase_client.table("projects").select("id").eq("id", project_id).eq("owner_id", user_id).single().execute()
         
         if not existing.data:
             raise HTTPException(status_code=404, detail="Project not found")
@@ -361,7 +368,7 @@ def update_project(
         update_data["updated_at"] = datetime.utcnow().isoformat()
         
         # Update project
-        response = supabase.table("projects").update(update_data).eq("id", project_id).execute()
+        response = supabase_client.table("projects").update(update_data).eq("id", project_id).execute()
         
         if not response.data or len(response.data) == 0:
             raise HTTPException(status_code=500, detail="Failed to update project")
@@ -396,28 +403,49 @@ def delete_project(
     user=Depends(get_current_user)
 ):
     """
-    Delete a project and all associated data.
+    Delete a project and all associated data, including dictionaries from MongoDB.
     User must own the project to delete it.
     """
     try:
         user_id = get_user_id(user)
-        
+        supabase_client = get_user_supabase(request)
+        mongodb = get_mongodb()
+
         # Check project ownership
-        existing = supabase.table("projects").select("id").eq("id", project_id).eq("owner_id", user_id).single().execute()
-        
+        existing = supabase_client.table("projects").select("id").eq("id", project_id).eq("owner_id", user_id).single().execute()
         if not existing.data:
             raise HTTPException(status_code=404, detail="Project not found")
+
+        # Get all dictionary versions for the project
+        versions_response = supabase_client.table("dictionary_versions").select("mongo_id").eq("project_id", project_id).execute()
         
-        # Delete project (cascade will handle related data if configured)
-        supabase.table("projects").delete().eq("id", project_id).execute()
+        if versions_response.data:
+            mongo_ids_to_delete = [ObjectId(version["mongo_id"]) for version in versions_response.data if "mongo_id" in version]
+            
+            if mongo_ids_to_delete:
+                # Delete all found dictionaries from MongoDB
+                try:
+                    mongodb.dictionaries.delete_many({"_id": {"$in": mongo_ids_to_delete}})
+                    logger.info(f"Deleted {len(mongo_ids_to_delete)} dictionaries from MongoDB for project {project_id}")
+                except PyMongoError as e:
+                    logger.error(f"MongoDB error deleting dictionaries for project {project_id}: {e}")
+                    # Decide if you want to raise an exception or just log the error
+                    # For now, we log and continue to ensure Supabase data is cleaned up
         
-        logger.info(f"Project deleted: {project_id} by user {user_id}")
-        
+        # Supabase is configured with cascading deletes. 
+        # Deleting a project will automatically delete related dictionary_versions.
+        delete_response = supabase_client.table("projects").delete().eq("id", project_id).execute()
+
+        if not delete_response.data:
+             raise HTTPException(status_code=500, detail="Failed to delete project from Supabase")
+
+        logger.info(f"Project {project_id} and all associated data deleted successfully by user {user_id}")
+
         return {
             "status": "success",
-            "message": "Project deleted successfully"
+            "message": "Project and all associated data deleted successfully"
         }
-        
+
     except HTTPException:
         raise
     except Exception as e:

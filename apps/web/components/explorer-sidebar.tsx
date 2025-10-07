@@ -14,10 +14,21 @@ interface ExplorerSidebarProps {
   onTableClick: (schemaName: string, tableName: string, table: Table) => void
   activeTableId: string | null
   version?: number | null
+  versionRow?: { version: number; name?: string; description?: string } | null
   onCreateVersion?: () => void
+  isRefreshing?: boolean
 }
 
-export function ExplorerSidebar({ project, schemas, onTableClick, activeTableId, version, onCreateVersion }: ExplorerSidebarProps) {
+export function ExplorerSidebar({ 
+  project, 
+  schemas, 
+  onTableClick, 
+  activeTableId, 
+  version, 
+  versionRow, 
+  onCreateVersion, 
+  isRefreshing 
+}: ExplorerSidebarProps) {
   const [expandedSchemas, setExpandedSchemas] = useState<Set<string>>(new Set(Object.keys(schemas)))
 
   const toggleSchema = (schemaName: string) => {
@@ -38,9 +49,24 @@ export function ExplorerSidebar({ project, schemas, onTableClick, activeTableId,
           {project.description}
         </p>
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-sidebar-foreground/60">Version: {version ?? "—"}</span>
+          <div className="flex flex-col">
+            <span className="text-[10px] text-sidebar-foreground/60">
+              Version: {version ?? "—"}
+            </span>
+            {versionRow?.name && (
+              <span className="text-[9px] text-sidebar-foreground/40 truncate max-w-[120px]">
+                {versionRow.name}
+              </span>
+            )}
+          </div>
           {onCreateVersion && (
-            <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={onCreateVersion}>
+            <Button 
+              size="sm" 
+              variant="outline" 
+              className="h-6 px-2 text-[10px]" 
+              onClick={onCreateVersion}
+              disabled={isRefreshing}
+            >
               New Version
             </Button>
           )}

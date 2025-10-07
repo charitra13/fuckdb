@@ -5,7 +5,7 @@ Defines the structure for data dictionaries, tables, columns, and ERD.
 
 from typing import Dict, List, Optional, Any, Literal
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, computed_field
 from enum import Enum
 
 
@@ -46,7 +46,7 @@ class Column(BaseModel):
     model_config = ConfigDict(use_enum_values=True)
     
     name: str
-    data_type: str
+    data_type: str = Field(..., serialization_alias="type")
     key: Optional[ColumnKey] = ColumnKey.NONE
     nullable: bool = True
     default_value: Optional[str] = None
@@ -56,12 +56,24 @@ class Column(BaseModel):
     scale: Optional[int] = None
     is_unique: bool = False
     is_indexed: bool = False
-    foreign_key_table: Optional[str] = None
-    foreign_key_column: Optional[str] = None
+    foreign_key_table: Optional[str] = Field(None, serialization_alias="refTable")
+    foreign_key_column: Optional[str] = Field(None, serialization_alias="refColumn")
     
     # UI metadata
     ui_order: Optional[int] = None
     ui_hidden: bool = False
+    
+    @computed_field
+    @property
+    def isPK(self) -> bool:
+        """Computed field for MongoDB: is this a primary key?"""
+        return self.key == ColumnKey.PRIMARY
+    
+    @computed_field
+    @property
+    def isFK(self) -> bool:
+        """Computed field for MongoDB: is this a foreign key?"""
+        return self.key == ColumnKey.FOREIGN
 
 
 class Relationship(BaseModel):
@@ -70,11 +82,11 @@ class Relationship(BaseModel):
     
     id: str
     name: Optional[str] = None
-    source_table: str
-    source_column: str
-    target_table: str
-    target_column: str
-    relationship_type: RelationshipType = RelationshipType.ONE_TO_MANY
+    source_table: str = Field(..., serialization_alias="fromTable")
+    source_column: str = Field(..., serialization_alias="fromColumn")
+    target_table: str = Field(..., serialization_alias="toTable")
+    target_column: str = Field(..., serialization_alias="toColumn")
+    relationship_type: RelationshipType = Field(RelationshipType.ONE_TO_MANY, serialization_alias="type")
     on_delete: Literal["CASCADE", "SET NULL", "RESTRICT", "NO ACTION"] = "NO ACTION"
     on_update: Literal["CASCADE", "SET NULL", "RESTRICT", "NO ACTION"] = "NO ACTION"
     description: Optional[str] = None
@@ -86,7 +98,7 @@ class Table(BaseModel):
     
     name: str
     schema_name: str = "public"
-    table_type: TableType = TableType.DIMENSION
+    table_type: TableType = Field(TableType.DIMENSION, serialization_alias="type")
     description: Optional[str] = None
     columns: List[Column] = Field(default_factory=list)
     indexes: List[Dict[str, Any]] = Field(default_factory=list)
@@ -112,8 +124,9 @@ class Schema(BaseModel):
 class ERDNode(BaseModel):
     """ERD node representing a table position."""
     id: str  # table name
-    x: float
-    y: float
+    x: int
+    y: int
+    icon: Optional[str] = None
     width: float = 200
     height: float = 150
 
@@ -121,8 +134,9 @@ class ERDNode(BaseModel):
 class ERDEdge(BaseModel):
     """ERD edge representing a relationship."""
     id: str  # relationship id
-    source: str  # source table
-    target: str  # target table
+    source: str = Field(..., serialization_alias="from")  # source table
+    target: str = Field(..., serialization_alias="to")  # target table
+    edge_type: Optional[str] = Field(None, serialization_alias="type")
     source_handle: Optional[str] = None
     target_handle: Optional[str] = None
     animated: bool = False
@@ -155,7 +169,7 @@ class Dictionary(BaseModel):
     metadata: Dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    created_by: str
+    created_by: Optional[str] = None
     
     def get_table(self, table_name: str, schema_name: str = "public") -> Optional[Table]:
         """Get a table by name and schema."""
@@ -185,7 +199,7 @@ class DictionaryVersion(BaseModel):
     is_latest: bool = False
     metadata: Dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
-    created_by: str
+    created_by: Optional[str] = None
 
 
 # =============================
@@ -219,7 +233,7 @@ class VersionResponse(BaseModel):
     is_latest: bool
     dictionary: Optional[Dictionary] = None
     created_at: datetime
-    created_by: str
+    created_by: Optional[str] = None
 
 
 class TableRequest(BaseModel):
