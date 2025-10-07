@@ -93,7 +93,6 @@ export type Table = {
 
 export type Schema = {
   name: string;
-  icon?: string; // best-effort; backend does not provide; UI can default
   tables: Record<string, Table>;
 };
 
@@ -126,38 +125,90 @@ function mapApiProject(p: any): Project {
 // Map Backend dictionary -> UI schemas record
 export function mapDictionaryToSchemasUI(dict: BackendDictionary): Record<string, Schema> {
   const result: Record<string, Schema> = {};
-  if (!dict || !Array.isArray(dict.schemas)) return result;
+  if (!dict) return result;
 
-  for (const s of dict.schemas as any[]) {
-    const schemaName = s.name || "public";
-    const tablesArr: any[] = Array.isArray(s.tables) ? s.tables : [];
-    const tables: Record<string, Table> = {};
+  // Handle new MongoDB structure where schemas is an object with tables array
+  if (dict.schemas && typeof dict.schemas === 'object' && !Array.isArray(dict.schemas)) {
+    const schemasObj = dict.schemas as any
+    // Check if it has a 'tables' property with an array
+    if ('tables' in schemasObj && Array.isArray(schemasObj.tables)) {
+      // Group tables by their schema_name property
+      const tablesBySchema: Record<string, any[]> = {}
+      
+      for (const table of schemasObj.tables) {
+        const schemaName = table.schema_name || table.schemaName || "public";
+        if (!tablesBySchema[schemaName]) {
+          tablesBySchema[schemaName] = [];
+        }
+        tablesBySchema[schemaName].push(table);
+      }
+      
+      // Process each schema group
+      for (const [schemaName, schemaTables] of Object.entries(tablesBySchema)) {
+        const tables: Record<string, Table> = {};
+        
+        for (const t of schemaTables) {
+          const tableName = t.name;
+          const tableType = (t.table_type || t.type || "dimension") as Table["type"];
+          const columnsArr: any[] = Array.isArray(t.columns) ? t.columns : [];
+          const columns: Column[] = columnsArr.map((c: any) => ({
+            name: c.name,
+            type: c.data_type || c.type || "text",
+            isPK: (c.key === "PK" || c.key === "PRIMARY") || c.isPK === true,
+            isFK: (c.key === "FK" || c.key === "FOREIGN") || c.isFK === true,
+            isNullable: c.nullable !== false, // default true
+            description: c.description,
+          }));
+          tables[tableName] = {
+            name: tableName,
+            type: tableType,
+            description: t.description,
+            columns,
+          };
+        }
+        
+        result[schemaName] = {
+          name: schemaName,
+          tables,
+        };
+      }
+      
+      return result;
+    }
+  }
 
-    for (const t of tablesArr) {
-      const tableName = t.name;
-      const tableType = (t.table_type || t.type || "dimension") as Table["type"];
-      const columnsArr: any[] = Array.isArray(t.columns) ? t.columns : [];
-      const columns: Column[] = columnsArr.map((c: any) => ({
-        name: c.name,
-        type: c.data_type || c.type || "text",
-        isPK: (c.key === "PRIMARY") || c.isPK === true,
-        isFK: (c.key === "FOREIGN") || c.isFK === true,
-        isNullable: c.nullable !== false, // default true
-        description: c.description,
-      }));
-      tables[tableName] = {
-        name: tableName,
-        type: tableType,
-        description: t.description,
-        columns,
+  // Handle old array format for backward compatibility
+  if (Array.isArray(dict.schemas)) {
+    for (const s of dict.schemas as any[]) {
+      const schemaName = s.name || "public";
+      const tablesArr: any[] = Array.isArray(s.tables) ? s.tables : [];
+      const tables: Record<string, Table> = {};
+
+      for (const t of tablesArr) {
+        const tableName = t.name;
+        const tableType = (t.table_type || t.type || "dimension") as Table["type"];
+        const columnsArr: any[] = Array.isArray(t.columns) ? t.columns : [];
+        const columns: Column[] = columnsArr.map((c: any) => ({
+          name: c.name,
+          type: c.data_type || c.type || "text",
+          isPK: (c.key === "PRIMARY") || c.isPK === true,
+          isFK: (c.key === "FOREIGN") || c.isFK === true,
+          isNullable: c.nullable !== false, // default true
+          description: c.description,
+        }));
+        tables[tableName] = {
+          name: tableName,
+          type: tableType,
+          description: t.description,
+          columns,
+        };
+      }
+
+      result[schemaName] = {
+        name: schemaName,
+        tables,
       };
     }
-
-    result[schemaName] = {
-      name: schemaName,
-      icon: "🗂️",
-      tables,
-    };
   }
 
   return result;
@@ -262,6 +313,9 @@ export const tablesApi = {
 
   remove: (projectId: string, version: number, table_name: string, schema_name = "public") =>
     request(`/api/v1/tables/projects/${projectId}/versions/${version}/tables/${encodeURIComponent(table_name)}?schema_name=${encodeURIComponent(schema_name)}`, "DELETE"),
+  
+  deleteColumn: (projectId: string, version: number, table_name: string, column_name: string, schema_name = "public") =>
+    request(`/api/v1/tables/projects/${projectId}/versions/${version}/tables/${encodeURIComponent(table_name)}/columns/${encodeURIComponent(column_name)}?schema_name=${encodeURIComponent(schema_name)}`, "DELETE"),
 };
 
 // ---------- API: Health ----------

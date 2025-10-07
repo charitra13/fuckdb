@@ -1,20 +1,19 @@
 "use client"
 
-import { useEffect, useState, use } from "react"
+import { useEffect, useState, use, useCallback } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Navbar } from "@/components/navbar"
-import { ExplorerSidebar } from "@/components/explorer-sidebar"
-import { SchemaTable } from "@/components/schema-table"
+import { ExplorerNavbar } from "@/components/explorer/explorer-navbar"
+import { ExplorerSidebarEditable } from "@/components/explorer/explorer-sidebar-editable"
+import { SchemaTableEditable } from "@/components/schema-table-editable"
 import { ColumnProperties } from "@/components/column-properties"
 import { projectsApi, versionsApi, mapDictionaryToSchemasUI, type Column, type Table, type Project, type Schema } from "@/lib/api"
 import { X, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { notFound } from "next/navigation"
 import { CreateTableDialog } from "@/components/create-table-dialog"
-import { EditTableDialog } from "@/components/edit-table-dialog"
 import { DeleteTableDialog } from "@/components/delete-table-dialog"
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 
 interface OpenTab {
   id: string
@@ -31,6 +30,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
   const [error, setError] = useState<string | null>(null)
 
   const [versionRow, setVersionRow] = useState<{ version: number; name?: string; description?: string } | null>(null)
+  const [versions, setVersions] = useState<any[]>([])
 
   const refreshLatest = async () => {
     const latest = await versionsApi.latest(projectId)
@@ -47,6 +47,29 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
       setSchemas({})
     }
   }
+
+  const handleVersionChange = useCallback(async (version: number) => {
+    try {
+      setLoading(true)
+      const versionData = await versionsApi.get(projectId, version)
+      setVersionRow({
+        version: versionData.version.version,
+        name: versionData.version.name,
+        description: versionData.version.description
+      })
+      
+      if (versionData.dictionary) {
+        setSchemas(mapDictionaryToSchemasUI(versionData.dictionary))
+      } else {
+        setSchemas({})
+      }
+    } catch (e) {
+      const msg = typeof e === 'object' && e && 'message' in e ? String((e as { message?: unknown }).message) : 'Failed to load version'
+      setError(msg)
+    } finally {
+      setLoading(false)
+    }
+  }, [projectId])
 
   async function createNewVersion() {
     try {
@@ -85,7 +108,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
     }
   }, [projectId])
 
-  const noVersion = !loading && (!!project && Object.keys(schemas).length === 0)
+  // Always show explorer, never show fallback screen
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false)
@@ -93,9 +116,9 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
   const [activeTab, setActiveTab] = useState<string | null>(null)
   const [selectedColumn, setSelectedColumn] = useState<{ column: Column; tableName: string } | null>(null)
   const [creatingTable, setCreatingTable] = useState(false)
-  const [editingTable, setEditingTable] = useState<Table | null>(null)
   const [deletingTable, setDeletingTable] = useState<string | null>(null)
   const [activeSchemaName, setActiveSchemaName] = useState<string | null>(null)
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
 
   const handleTableClick = (schemaName: string, tableName: string, table: Table) => {
     const tabId = `${schemaName}.${tableName}`
@@ -125,30 +148,78 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
     setRightPanelCollapsed(false)
   }
 
+  // Keyboard shortcuts
+  useKeyboardShortcuts([
+    {
+      key: 'n',
+      ctrlKey: true,
+      handler: () => setCreatingTable(true)
+    },
+    {
+      key: 's',
+      ctrlKey: true,
+      handler: () => {
+        if (hasUnsavedChanges) {
+          console.log('Saving changes...')
+          // TODO: Implement save logic
+        }
+      }
+    },
+    {
+      key: '[',
+      ctrlKey: true,
+      shiftKey: true,
+      handler: () => {
+        // Navigate to previous version
+        const currentIndex = versions.findIndex(v => v.version === versionRow?.version)
+        if (currentIndex > 0 && currentIndex < versions.length - 1) {
+          handleVersionChange(versions[currentIndex + 1].version)
+        }
+      }
+    },
+    {
+      key: ']',
+      ctrlKey: true,
+      shiftKey: true,
+      handler: () => {
+        // Navigate to next version
+        const currentIndex = versions.findIndex(v => v.version === versionRow?.version)
+        if (currentIndex > 0) {
+          handleVersionChange(versions[currentIndex - 1].version)
+        }
+      }
+    }
+  ])
+
   return (
     <div className="flex h-screen flex-col bg-background">
-      <Navbar userName={project?.name || "User"} />
+      <ExplorerNavbar 
+        projectName={project?.name || "Project"}
+        currentVersion={versionRow?.version}
+        versionName={versionRow?.name}
+        isLatestVersion={!!versionRow && versions.find((v: any) => v.is_latest)?.version === versionRow.version}
+        hasUnsavedChanges={hasUnsavedChanges}
+        userName="User"
+        breadcrumbs={activeTab ? [
+          { label: activeSchemaName || "public" },
+          { label: openTabs.find(t => t.id === activeTab)?.tableName || "" }
+        ] : []}
+        onSave={() => console.log('Save')}
+        onUndo={() => console.log('Undo')}
+        onRedo={() => console.log('Redo')}
+        canUndo={false}
+        canRedo={false}
+      />
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Show loading/error/noVersion states as full-screen overlays */}
-        {(loading || error || noVersion) ? (
+        {/* Show loading/error states as full-screen overlays */}
+        {(loading || error) ? (
           <>
             {loading && (
               <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Loading...</div>
             )}
             {error && !loading && (
               <div className="flex flex-1 items-center justify-center text-sm text-destructive-foreground">{error}</div>
-            )}
-            {noVersion && (
-              <div className="flex flex-1 items-center justify-center text-center text-sm text-muted-foreground">
-                <div>
-                  <p>No dictionary versions found for this project yet.</p>
-                  <p className="mt-1">Create your first version to start exploring tables.</p>
-                  <div className="mt-3 flex justify-center">
-                    <Button size="sm" onClick={createNewVersion}>Create Version</Button>
-                  </div>
-                </div>
-              </div>
             )}
           </>
         ) : (
@@ -170,15 +241,30 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
                     className="h-full w-[280px]"
                   >
                     {project ? (
-                      <ExplorerSidebar
+                      <ExplorerSidebarEditable
                         project={project}
                         schemas={schemas}
                         onTableClick={handleTableClick}
                         activeTableId={activeTab}
-                        version={versionRow?.version ?? null}
+                        currentVersion={versionRow?.version ?? null}
                         versionRow={versionRow}
                         onCreateVersion={createNewVersion}
+                        onVersionChange={handleVersionChange}
+                        onCreateTable={() => setCreatingTable(true)}
+                        onDeleteTable={(schemaName, tableName) => {
+                          console.log('Delete table:', schemaName, tableName)
+                          // TODO: Implement delete table API call
+                        }}
+                        onRenameTable={async (schemaName, oldName, newName) => {
+                          console.log('Rename table:', schemaName, oldName, '->', newName)
+                          // TODO: Implement rename table API call
+                        }}
+                        onRenameSchema={async (oldName, newName) => {
+                          console.log('Rename schema:', oldName, '->', newName)
+                          // TODO: Implement rename schema API call
+                        }}
                         isRefreshing={loading}
+                        hasUnsavedChanges={hasUnsavedChanges}
                       />
                     ) : (
                       <div className="p-4 text-sm text-muted-foreground">Loading schema...</div>
@@ -194,9 +280,9 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
                 variant="ghost"
                 size="icon"
                 onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                className="h-8 w-8 rounded-none border-b border-border"
+                className="h-[31px] w-[31px] rounded-none border-b border-border"
               >
-                {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+                {sidebarCollapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
               </Button>
             </div>
 
@@ -212,39 +298,31 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
               ) : (
                 <Tabs value={activeTab || undefined} onValueChange={setActiveTab} className="flex flex-1 flex-col">
                   <div className="border-b border-border">
-                    <div className="flex items-center justify-between">
-                      <TabsList className="h-auto w-full justify-start rounded-none border-0 bg-transparent p-0">
-                        <ScrollArea className="w-full">
-                          <div className="flex">
-                            {openTabs.map((tab) => (
-                              <TabsTrigger
-                                key={tab.id}
-                                value={tab.id}
-                                className="group relative rounded-none border-r border-border data-[state=active]:bg-muted"
+                    <TabsList className="h-auto w-full justify-start rounded-none border-0 bg-transparent p-0">
+                      <ScrollArea className="w-full">
+                        <div className="flex">
+                          {openTabs.map((tab) => (
+                            <TabsTrigger
+                              key={tab.id}
+                              value={tab.id}
+                              className="group relative rounded-none border-r border-border data-[state=active]:bg-muted"
+                            >
+                              <span className="font-mono text-xs">{tab.id}</span>
+                              <span
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleCloseTab(tab.id)
+                                }}
+                                className="ml-2 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-sm p-0 opacity-0 transition-opacity hover:bg-accent hover:text-accent-foreground group-hover:opacity-100"
+                                aria-label="Close tab"
                               >
-                                <span className="font-mono text-xs">{tab.id}</span>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleCloseTab(tab.id)
-                                  }}
-                                  className="ml-2 h-4 w-4 p-0 opacity-0 transition-opacity group-hover:opacity-100"
-                                >
-                                  <X className="h-3 w-3" />
-                                </Button>
-                              </TabsTrigger>
-                            ))}
-                          </div>
-                        </ScrollArea>
-                      </TabsList>
-                      <div className="pr-2">
-                        <Button size="sm" variant="outline" disabled={!versionRow} onClick={() => setCreatingTable(true)}>
-                          New Table
-                        </Button>
-                      </div>
-                    </div>
+                                <X className="h-3 w-3" />
+                              </span>
+                            </TabsTrigger>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                    </TabsList>
                   </div>
 
                   <div className="flex-1 overflow-hidden">
@@ -252,14 +330,18 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
                       <TabsContent key={tab.id} value={tab.id} className="h-full m-0 p-0">
                         <div className="relative">
                           <div className="absolute right-3 top-3 z-10 flex gap-2">
-                            <Button size="sm" variant="outline" onClick={() => setEditingTable(tab.table)}>
-                              Edit Table
-                            </Button>
                             <Button size="sm" variant="destructive" onClick={() => setDeletingTable(tab.table.name)}>
                               Delete Table
                             </Button>
                           </div>
-                          <SchemaTable table={tab.table} onColumnClick={handleColumnClick} />
+                          <SchemaTableEditable 
+                            table={tab.table}
+                            projectId={projectId}
+                            version={versionRow?.version ?? 0}
+                            schemaName={tab.schemaName}
+                            onColumnClick={handleColumnClick}
+                            onUpdate={refreshLatest}
+                          />
                         </div>
                       </TabsContent>
                     ))}
@@ -274,9 +356,9 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
                 variant="ghost"
                 size="icon"
                 onClick={() => setRightPanelCollapsed(!rightPanelCollapsed)}
-                className="h-8 w-8 rounded-none border-b border-border"
+                className="h-[31px] w-[31px] rounded-none border-b border-border"
               >
-                {rightPanelCollapsed ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                {rightPanelCollapsed ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
               </Button>
             </div>
 
@@ -313,15 +395,6 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
         version={versionRow?.version ?? 0}
         schemas={schemas}
         onCreated={refreshLatest}
-      />
-      <EditTableDialog
-        open={!!editingTable}
-        onOpenChange={(o) => !o && setEditingTable(null)}
-        projectId={projectId}
-        version={versionRow?.version ?? 0}
-        schemaName={activeSchemaName || "public"}
-        table={editingTable}
-        onUpdated={refreshLatest}
       />
       <DeleteTableDialog
         open={!!deletingTable}

@@ -412,6 +412,124 @@ async def delete_table(
         return error_response(str(e), status_code=500)
 
 
+@router.delete("/projects/{project_id}/versions/{version}/tables/{table_name}/columns/{column_name}")
+async def delete_column(
+    project_id: str = Path(..., description="Project ID"),
+    version: int = Path(..., description="Version number"),
+    table_name: str = Path(..., description="Table name"),
+    column_name: str = Path(..., description="Column name to delete"),
+    schema_name: str = Query("public", description="Schema name"),
+    request: Request = None,
+    user=Depends(get_current_user)
+) -> Dict[str, Any]:
+    """Delete a column from a table."""
+    try:
+        user_id = get_user_id(user)
+        supabase_client = get_user_supabase(request)
+        
+        # Verify project access
+        if not verify_project_access(project_id, user_id, supabase_client):
+            raise HTTPException(status_code=403, detail="Access denied to this project")
+        
+        # Get MongoDB ID for the version
+        mongo_id = get_version_mongo_id(project_id, version, supabase_client)
+        if not mongo_id:
+            raise NotFoundError(f"Version {version} not found")
+        
+        # Get dictionary from MongoDB
+        mongodb = get_mongodb()
+        if mongodb is None:
+            raise DatabaseError("MongoDB connection not available")
+        
+        dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(mongo_id)})
+        if not dictionary:
+            raise NotFoundError("Dictionary not found in MongoDB")
+        
+        # Find the table and remove the column
+        schemas_data = dictionary.get("schemas", {})
+        table_found = False
+        column_found = False
+        
+        # Ensure schemas_data has the correct structure
+        if not isinstance(schemas_data, dict) or "tables" not in schemas_data:
+            raise NotFoundError(f"Table '{table_name}' not found in schema '{schema_name}'")
+        
+        tables = schemas_data.get("tables", [])
+        for table in tables:
+            if table.get("name") == table_name and table.get("schema_name") == schema_name:
+                table_found = True
+                columns = table.get("columns", [])
+                
+                # Find and remove the column
+                for i, col in enumerate(columns):
+                    if col.get("name") == column_name:
+                        # Don't allow deletion of last column
+                        if len(columns) == 1:
+                            raise ValidationError("Cannot delete the last column in a table")
+                        
+                        # Don't allow deletion of primary key if it's the only one
+                        if col.get("key") == "PK" or col.get("isPK"):
+                            pk_count = sum(1 for c in columns if c.get("key") == "PK" or c.get("isPK"))
+                            if pk_count == 1:
+                                raise ValidationError("Cannot delete the only primary key column")
+                        
+                        columns.pop(i)
+                        column_found = True
+                        break
+                
+                if column_found:
+                    table["columns"] = columns
+                    
+                    # Also remove any relationships involving this column
+                    relationships = dictionary.get("relationships", [])
+                    updated_relationships = [
+                        rel for rel in relationships
+                        if not (
+                            (rel.get("source_table") == table_name and rel.get("source_column") == column_name) or
+                            (rel.get("target_table") == table_name and rel.get("target_column") == column_name)
+                        )
+                    ]
+                    
+                    # Update MongoDB
+                    result = mongodb.dictionaries.update_one(
+                        {"_id": ObjectId(mongo_id)},
+                        {
+                            "$set": {
+                                "schemas": schemas_data,
+                                "relationships": updated_relationships,
+                                "updated_at": datetime.utcnow()
+                            }
+                        }
+                    )
+                    
+                    if result.modified_count == 0:
+                        raise DatabaseError("Failed to delete column")
+                    
+                    return success_response(
+                        data={
+                            "deleted_column": column_name,
+                            "relationships_removed": len(relationships) - len(updated_relationships)
+                        },
+                        message=f"Column '{column_name}' deleted successfully from table '{table_name}'"
+                    )
+                break
+        
+        if not table_found:
+            raise NotFoundError(f"Table '{table_name}' not found in schema '{schema_name}'")
+        
+        if not column_found:
+            raise NotFoundError(f"Column '{column_name}' not found in table '{table_name}'")
+    
+    except HTTPException:
+        raise
+    except PyMongoError as e:
+        logger.error(f"MongoDB error deleting column: {e}")
+        return error_response(f"Database error: {str(e)}", status_code=500)
+    except Exception as e:
+        logger.error(f"Error deleting column: {e}")
+        return error_response(str(e), status_code=500)
+
+
 @router.get("/projects/{project_id}/versions/{version}/tables/{table_name}")
 async def get_table(
     project_id: str = Path(..., description="Project ID"),
