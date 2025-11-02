@@ -1,14 +1,9 @@
 "use client"
 
 import { 
-  Database, 
-  Plus, 
   History, 
   Settings,
   FolderTree,
-  Search,
-  GitCompare,
-  FilePlus,
   TableIcon
 } from "lucide-react"
 import { Button } from "@/components/ui/button"

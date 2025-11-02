@@ -42,12 +42,11 @@ interface EditTableDialogProps {
   onOpenChange: (open: boolean) => void
   projectId: string
   version: number
-  schemaName: string
   table: Table | null
   onUpdated?: () => void
 }
 
-export function EditTableDialog({ open, onOpenChange, projectId, version, schemaName: _schemaName, table, onUpdated }: EditTableDialogProps) {
+export function EditTableDialog({ open, onOpenChange, projectId, version, table, onUpdated }: EditTableDialogProps) {
   const [name, setName] = useState("")
   const [tableType, setTableType] = useState("dimension")
   const [description, setDescription] = useState("")
@@ -87,7 +86,7 @@ export function EditTableDialog({ open, onOpenChange, projectId, version, schema
       onOpenChange(false)
       onUpdated?.()
     } catch (e) {
-      const msg = typeof e === 'object' && e && 'message' in e ? String((e as { message?: unknown }).message) : 'Failed to update table'
+      const msg = typeof e === 'object' && e && 'message' in e ? String((e as Record<string, unknown>).message) : 'Failed to update table'
       setError(msg)
     } finally {
       setSubmitting(false)

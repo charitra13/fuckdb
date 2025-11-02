@@ -92,7 +92,7 @@ export function InlineEdit({
     return (
       <div className="inline-flex items-center gap-1">
         <InputComponent
-          ref={inputRef as any}
+          ref={inputRef as React.RefObject<HTMLInputElement & HTMLTextAreaElement>}
           value={editValue}
           onChange={(e) => setEditValue(e.target.value)}
           onKeyDown={handleKeyDown}

@@ -40,11 +40,9 @@ export function ExplorerSidebarEnhanced({
   onTableClick, 
   activeTableId, 
   currentVersion, 
-  versionRow, 
   onCreateVersion, 
   onVersionChange,
   onCreateTable,
-  isRefreshing,
   hasUnsavedChanges = false
 }: ExplorerSidebarEnhancedProps) {
   const [expandedSchemas, setExpandedSchemas] = useState<Set<string>>(new Set(Object.keys(schemas)))

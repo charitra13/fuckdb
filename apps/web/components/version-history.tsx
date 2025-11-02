@@ -1,8 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { versionsApi } from "@/lib/api"
-import { Button } from "@/components/ui/button"
+import { versionsApi, type VersionInfo } from "@/lib/api"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ui/badge"
 import { Clock, Check } from "lucide-react"
@@ -14,7 +13,7 @@ interface VersionHistoryProps {
 }
 
 export function VersionHistory({ projectId, currentVersion, onVersionSelect }: VersionHistoryProps) {
-  const [versions, setVersions] = useState<any[]>([])
+  const [versions, setVersions] = useState<VersionInfo[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {

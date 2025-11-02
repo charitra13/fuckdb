@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { 
   Check, 
   Clock, 
@@ -66,13 +66,7 @@ export function VersionSwitcher({
   const isLatest = currentVersionData?.is_latest ?? false
   const versionsBehind = latestVersion ? latestVersion.version - (currentVersion || 0) : 0
 
-  useEffect(() => {
-    if (isOpen) {
-      loadVersions()
-    }
-  }, [projectId, isOpen])
-
-  const loadVersions = async () => {
+  const loadVersions = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
@@ -86,7 +80,13 @@ export function VersionSwitcher({
     } finally {
       setLoading(false)
     }
-  }
+  }, [projectId])
+
+  useEffect(() => {
+    if (isOpen) {
+      loadVersions()
+    }
+  }, [isOpen, loadVersions])
 
   const handleVersionSwitch = async (version: number) => {
     if (version === currentVersion) return

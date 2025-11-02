@@ -1,4 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* NOTE: prefer explicit 'unknown' over 'any' to keep strict typing.
+   This file previously disabled the no-explicit-any rule; replace uses
+   of `any` with `unknown` and narrow where needed. */
 /*
   API client for FuckDB frontend
   - Wraps HTTPS REST calls to the FastAPI backend
@@ -16,7 +18,7 @@ type RequestOptions = RequestInit & {
   requireAuth?: boolean;
 };
 
-async function request<T = any>(path: string, method: HttpMethod, body?: any, opts: RequestOptions = {}): Promise<T> {
+async function request<T = unknown>(path: string, method: HttpMethod, body?: unknown, opts: RequestOptions = {}): Promise<T> {
   const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
 
   const headers: HeadersInit = {
@@ -31,7 +33,9 @@ async function request<T = any>(path: string, method: HttpMethod, body?: any, op
   };
 
   if (body !== undefined) {
-    (headers as any)["Content-Type"] = "application/json";
+    // Narrow headers to a string map for safe assignment
+    const headersRecord = headers as Record<string, string>;
+    headersRecord["Content-Type"] = "application/json";
     init.body = typeof body === "string" ? body : JSON.stringify(body);
   }
 
@@ -44,8 +48,8 @@ async function request<T = any>(path: string, method: HttpMethod, body?: any, op
 
   if (!res.ok) {
     // Normalize error shape
-    const msg = (data && (data.message || data.detail)) || res.statusText || "Request failed";
-    const err: any = new Error(msg);
+    const msg = (data && (data as any).message) || (data && (data as any).detail) || res.statusText || "Request failed";
+    const err = new Error(msg) as unknown as Error & { status?: number; data?: unknown };
     err.status = res.status;
     err.data = data;
     throw err;
@@ -55,13 +59,14 @@ async function request<T = any>(path: string, method: HttpMethod, body?: any, op
 }
 
 // Some endpoints return different shapes; helpers normalize
-function unwrapData<T = any>(payload: any, key?: string): T {
+function unwrapData<T = unknown>(payload: unknown, key?: string): T {
   if (!payload) return payload as T;
-  if (typeof payload === "object") {
-    if (key && payload[key] !== undefined) return payload[key] as T;
-    if (payload.data !== undefined) return payload.data as T;
+  if (typeof payload === "object" && payload !== null) {
+    const p = payload as Record<string, unknown>;
+    if (key && p[key] !== undefined) return p[key] as T;
+    if (p.data !== undefined) return p.data as T;
   }
-  return payload as T;
+  return payload as unknown as T;
 }
 
 // ---------- Types (UI-friendly) ----------
@@ -93,7 +98,19 @@ export type Table = {
 
 export type Schema = {
   name: string;
+  icon?: string;
   tables: Record<string, Table>;
+};
+
+// Version metadata returned by the backend
+export type VersionInfo = {
+  version: number;
+  name?: string;
+  description?: string;
+  created_at?: string;
+  is_latest?: boolean;
+  // allow additional fields from backend
+  [key: string]: unknown;
 };
 
 // Backend dictionary structures (partial)
@@ -102,23 +119,24 @@ export type BackendDictionary = {
   version: number;
   name?: string;
   description?: string;
-  schemas: Array<{ name: string; description?: string; tables: Array<any> } | any>;
-  relationships?: any[];
-  erd?: any;
-  metadata?: Record<string, any>;
+  schemas: Array<{ name: string; description?: string; tables: Array<unknown> } | unknown> | Record<string, unknown>;
+  relationships?: unknown[];
+  erd?: unknown;
+  metadata?: Record<string, unknown>;
   created_at?: string;
   updated_at?: string;
 };
 
 // Map Supabase project row -> UI Project
-function mapApiProject(p: any): Project {
+function mapApiProject(p: unknown): Project {
+  const rp = (p as Record<string, unknown>) || {};
   return {
-    id: p.id,
-    owner_id: p.owner_id,
-    name: p.name,
-    description: p.description ?? undefined,
-    createdAt: p.created_at ?? new Date().toISOString(),
-    updatedAt: p.updated_at ?? p.created_at ?? null,
+    id: String(rp.id ?? ""),
+    owner_id: typeof rp.owner_id === 'string' ? (rp.owner_id as string) : undefined,
+    name: String(rp.name ?? ""),
+    description: typeof rp.description === 'string' ? rp.description : undefined,
+    createdAt: String(rp.created_at ?? new Date().toISOString()),
+    updatedAt: (rp.updated_at as string) ?? (rp.created_at as string) ?? null,
   };
 }
 
@@ -129,77 +147,87 @@ export function mapDictionaryToSchemasUI(dict: BackendDictionary): Record<string
 
   // Handle new MongoDB structure where schemas is an object with tables array
   if (dict.schemas && typeof dict.schemas === 'object' && !Array.isArray(dict.schemas)) {
-    const schemasObj = dict.schemas as any
+    const schemasObj = dict.schemas as Record<string, unknown> | undefined;
     // Check if it has a 'tables' property with an array
-    if ('tables' in schemasObj && Array.isArray(schemasObj.tables)) {
+    if (schemasObj && Array.isArray(schemasObj.tables)) {
       // Group tables by their schema_name property
-      const tablesBySchema: Record<string, any[]> = {}
-      
-      for (const table of schemasObj.tables) {
-        const schemaName = table.schema_name || table.schemaName || "public";
+      const tablesBySchema: Record<string, unknown[]> = {}
+
+      for (const table of (schemasObj.tables as unknown[])) {
+        const t = table as Record<string, unknown>;
+        const schemaName = (t.schema_name as string) || (t.schemaName as string) || "public";
         if (!tablesBySchema[schemaName]) {
           tablesBySchema[schemaName] = [];
         }
-        tablesBySchema[schemaName].push(table);
+        tablesBySchema[schemaName].push(table as unknown);
       }
-      
+
       // Process each schema group
       for (const [schemaName, schemaTables] of Object.entries(tablesBySchema)) {
         const tables: Record<string, Table> = {};
-        
-        for (const t of schemaTables) {
-          const tableName = t.name;
-          const tableType = (t.table_type || t.type || "dimension") as Table["type"];
-          const columnsArr: any[] = Array.isArray(t.columns) ? t.columns : [];
-          const columns: Column[] = columnsArr.map((c: any) => ({
-            name: c.name,
-            type: c.data_type || c.type || "text",
-            isPK: (c.key === "PK" || c.key === "PRIMARY") || c.isPK === true,
-            isFK: (c.key === "FK" || c.key === "FOREIGN") || c.isFK === true,
-            isNullable: c.nullable !== false, // default true
-            description: c.description,
-          }));
+
+        for (const tRaw of schemaTables) {
+          const t = tRaw as Record<string, unknown>;
+          const tableName = String(t.name ?? "");
+          const tableType = String(t.table_type ?? t.type ?? "dimension") as Table["type"];
+          const columnsArr: unknown[] = Array.isArray(t.columns) ? (t.columns as unknown[]) : [];
+          const columns: Column[] = columnsArr.map((cRaw: unknown) => {
+            const c = cRaw as Record<string, unknown>;
+            return {
+              name: String(c.name ?? ""),
+              type: String(c.data_type ?? c.type ?? "text"),
+              isPK: String(c.key) === "PK" || String(c.key) === "PRIMARY" || c.isPK === true,
+              isFK: String(c.key) === "FK" || String(c.key) === "FOREIGN" || c.isFK === true,
+              isNullable: c.nullable !== false,
+              description: typeof c.description === 'string' ? c.description : undefined,
+            };
+          });
           tables[tableName] = {
             name: tableName,
             type: tableType,
-            description: t.description,
+            description: typeof t.description === 'string' ? t.description : undefined,
             columns,
           };
         }
-        
+
         result[schemaName] = {
           name: schemaName,
           tables,
         };
       }
-      
+
       return result;
     }
   }
 
   // Handle old array format for backward compatibility
   if (Array.isArray(dict.schemas)) {
-    for (const s of dict.schemas as any[]) {
-      const schemaName = s.name || "public";
-      const tablesArr: any[] = Array.isArray(s.tables) ? s.tables : [];
+    for (const sRaw of dict.schemas as unknown[]) {
+      const s = sRaw as Record<string, unknown>;
+      const schemaName = String(s.name ?? "public");
+      const tablesArr: unknown[] = Array.isArray(s.tables) ? (s.tables as unknown[]) : [];
       const tables: Record<string, Table> = {};
 
-      for (const t of tablesArr) {
-        const tableName = t.name;
-        const tableType = (t.table_type || t.type || "dimension") as Table["type"];
-        const columnsArr: any[] = Array.isArray(t.columns) ? t.columns : [];
-        const columns: Column[] = columnsArr.map((c: any) => ({
-          name: c.name,
-          type: c.data_type || c.type || "text",
-          isPK: (c.key === "PRIMARY") || c.isPK === true,
-          isFK: (c.key === "FOREIGN") || c.isFK === true,
-          isNullable: c.nullable !== false, // default true
-          description: c.description,
-        }));
+      for (const tRaw of tablesArr) {
+        const t = tRaw as Record<string, unknown>;
+        const tableName = String(t.name ?? "");
+        const tableType = String(t.table_type ?? t.type ?? "dimension") as Table["type"];
+        const columnsArr: unknown[] = Array.isArray(t.columns) ? (t.columns as unknown[]) : [];
+        const columns: Column[] = columnsArr.map((cRaw: unknown) => {
+          const c = cRaw as Record<string, unknown>;
+          return {
+            name: String(c.name ?? ""),
+            type: String(c.data_type ?? c.type ?? "text"),
+            isPK: String(c.key) === "PRIMARY" || c.isPK === true,
+            isFK: String(c.key) === "FOREIGN" || c.isFK === true,
+            isNullable: c.nullable !== false,
+            description: typeof c.description === 'string' ? c.description : undefined,
+          };
+        });
         tables[tableName] = {
           name: tableName,
           type: tableType,
-          description: t.description,
+          description: typeof t.description === 'string' ? t.description : undefined,
           columns,
         };
       }
@@ -265,31 +293,50 @@ export const projectsApi = {
 
 // ---------- API: Versions ----------
 export const versionsApi = {
-  async list(projectId: string): Promise<any[]> {
+  async list(projectId: string): Promise<VersionInfo[]> {
     const res = await request<any>(`/api/v1/projects/${projectId}/versions`, "GET");
     const data = unwrapData(res) as any;
-    return (data?.versions ?? []);
+    return (data?.versions ?? []) as VersionInfo[];
   },
 
-  async latest(projectId: string): Promise<{ version: any | null; dictionary: BackendDictionary | null }> {
+  async latest(projectId: string): Promise<{ version: VersionInfo | null; dictionary: BackendDictionary | null }> {
     const res = await request<any>(`/api/v1/projects/${projectId}/versions/latest`, "GET");
     const data = unwrapData(res) as any;
-    
-    // Better error handling and data validation
+
     if (!data) {
       return { version: null, dictionary: null };
     }
-    
-    return { 
-      version: data?.version ?? null, 
-      dictionary: data?.dictionary ?? null 
+
+    // Normalize version field: backend sometimes returns a number or an object
+    let v: VersionInfo | null = null;
+    if (data.version !== undefined && data.version !== null) {
+      if (typeof data.version === 'number') {
+        v = { version: data.version } as VersionInfo;
+      } else if (typeof data.version === 'object') {
+        v = data.version as VersionInfo;
+      }
+    }
+
+    return {
+      version: v,
+      dictionary: data?.dictionary ?? null,
     };
   },
 
-  async get(projectId: string, version: number): Promise<{ version: any; dictionary: BackendDictionary | null }> {
+  async get(projectId: string, version: number): Promise<{ version: VersionInfo | null; dictionary: BackendDictionary | null }> {
     const res = await request<any>(`/api/v1/projects/${projectId}/versions/${version}`, "GET");
     const data = unwrapData(res) as any;
-    return { version: data?.version, dictionary: data?.dictionary ?? null };
+
+    let v: VersionInfo | null = null;
+    if (data?.version !== undefined && data?.version !== null) {
+      if (typeof data.version === 'number') {
+        v = { version: data.version } as VersionInfo;
+      } else if (typeof data.version === 'object') {
+        v = data.version as VersionInfo;
+      }
+    }
+
+    return { version: v, dictionary: data?.dictionary ?? null };
   },
 
   create: (projectId: string, payload: any) => request(`/api/v1/projects/${projectId}/versions`, "POST", payload),
