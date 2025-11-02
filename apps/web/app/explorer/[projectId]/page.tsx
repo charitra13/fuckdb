@@ -6,7 +6,7 @@ import { ExplorerNavbar } from "@/components/explorer/explorer-navbar"
 import { ExplorerSidebarEditable } from "@/components/explorer/explorer-sidebar-editable"
 import { SchemaTableEditable } from "@/components/schema-table-editable"
 import { ColumnProperties } from "@/components/column-properties"
-import { projectsApi, versionsApi, mapDictionaryToSchemasUI, type Column, type Table, type Project, type Schema } from "@/lib/api"
+import { projectsApi, versionsApi, mapDictionaryToSchemasUI, type Column, type Table, type Project, type Schema, type VersionInfo } from "@/lib/api"
 import { X, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -29,34 +29,40 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [versionRow, setVersionRow] = useState<{ version: number; name?: string; description?: string } | null>(null)
-  const [versions, setVersions] = useState<any[]>([])
+  const [versionRow, setVersionRow] = useState<VersionInfo | null>(null)
+  const [versions, setVersions] = useState<VersionInfo[]>([])
 
-  const refreshLatest = async () => {
+  // Normalized version object shape expected by some child components
+  const normalizedVersionRow = versionRow
+    ? { version: versionRow.version, name: versionRow.name, description: versionRow.description ?? undefined }
+    : null
+
+  const refreshLatest = useCallback(async () => {
     const latest = await versionsApi.latest(projectId)
+    // Populate versions list as well so the setter is used and lint doesn't flag it
+    try {
+      const versionList = await versionsApi.list(projectId)
+      setVersions(versionList)
+    } catch (e) {
+      // non-fatal, continue
+      console.warn('Failed to fetch versions list', e)
+    }
+
     // Store the full version object, not just the number
-    setVersionRow(latest.version ? {
-      version: latest.version.version || latest.version,
-      name: latest.version.name,
-      description: latest.version.description
-    } : null)
-    
+    setVersionRow(latest.version ?? null)
+
     if (latest.dictionary) {
       setSchemas(mapDictionaryToSchemasUI(latest.dictionary))
     } else {
       setSchemas({})
     }
-  }
+  }, [projectId])
 
   const handleVersionChange = useCallback(async (version: number) => {
     try {
       setLoading(true)
       const versionData = await versionsApi.get(projectId, version)
-      setVersionRow({
-        version: versionData.version.version,
-        name: versionData.version.name,
-        description: versionData.version.description
-      })
+      setVersionRow(versionData.version ?? null)
       
       if (versionData.dictionary) {
         setSchemas(mapDictionaryToSchemasUI(versionData.dictionary))
@@ -64,7 +70,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
         setSchemas({})
       }
     } catch (e) {
-      const msg = typeof e === 'object' && e && 'message' in e ? String((e as { message?: unknown }).message) : 'Failed to load version'
+      const msg = typeof e === 'object' && e && 'message' in e ? String((e as Record<string, unknown>).message) : 'Failed to load version'
       setError(msg)
     } finally {
       setLoading(false)
@@ -79,7 +85,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
       await versionsApi.create(projectId, { name, description })
       await refreshLatest()
     } catch (e) {
-      const msg = typeof e === 'object' && e && 'message' in e ? String((e as { message?: unknown }).message) : 'Failed to create version'
+      const msg = typeof e === 'object' && e && 'message' in e ? String((e as Record<string, unknown>).message) : 'Failed to create version'
       setError(msg)
     } finally {
       setLoading(false)
@@ -97,7 +103,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
         await refreshLatest()
       } catch (e: unknown) {
         if (!mounted) return
-        const msg = typeof e === 'object' && e && 'message' in e ? String((e as { message?: unknown }).message) : 'Failed to load project'
+        const msg = typeof e === 'object' && e && 'message' in e ? String((e as Record<string, unknown>).message) : 'Failed to load project'
         setError(msg)
       } finally {
         if (mounted) setLoading(false)
@@ -106,7 +112,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
     return () => {
       mounted = false
     }
-  }, [projectId])
+  }, [projectId, refreshLatest])
 
   // Always show explorer, never show fallback screen
 
@@ -118,7 +124,8 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
   const [creatingTable, setCreatingTable] = useState(false)
   const [deletingTable, setDeletingTable] = useState<string | null>(null)
   const [activeSchemaName, setActiveSchemaName] = useState<string | null>(null)
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  // Currently only the value is used in this component; remove unused setter to satisfy lint
+  const [hasUnsavedChanges] = useState(false)
 
   const handleTableClick = (schemaName: string, tableName: string, table: Table) => {
     const tabId = `${schemaName}.${tableName}`
@@ -196,8 +203,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
       <ExplorerNavbar 
         projectName={project?.name || "Project"}
         currentVersion={versionRow?.version}
-        versionName={versionRow?.name}
-        isLatestVersion={!!versionRow && versions.find((v: any) => v.is_latest)?.version === versionRow.version}
+        isLatestVersion={!!versionRow && versions.find((v) => v.is_latest)?.version === versionRow.version}
         hasUnsavedChanges={hasUnsavedChanges}
         userName="User"
         breadcrumbs={activeTab ? [
@@ -247,7 +253,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
                         onTableClick={handleTableClick}
                         activeTableId={activeTab}
                         currentVersion={versionRow?.version ?? null}
-                        versionRow={versionRow}
+                        versionRow={normalizedVersionRow}
                         onCreateVersion={createNewVersion}
                         onVersionChange={handleVersionChange}
                         onCreateTable={() => setCreatingTable(true)}
