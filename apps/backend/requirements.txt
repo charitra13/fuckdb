@@ -6,3 +6,6 @@ requests
 uvicorn[standard]
 python-dotenv
 pymongo
+python-multipart
+bcrypt
+dnspython
