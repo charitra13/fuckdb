@@ -72,7 +72,7 @@ export function ExplorerNavbar({
 
   return (
     <nav className="border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="flex h-12 items-center justify-between px-4">
+      <div className="flex h-12 items-center justify-between px-6">
         {/* Left Section: Project Info & Breadcrumbs */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2">
@@ -87,7 +87,7 @@ export function ExplorerNavbar({
                 <GitBranch className="h-3 w-3 mr-1" />
                 v{currentVersion}
                 {!isLatestVersion && (
-                  <AlertCircle className="h-3 w-3 ml-1 text-yellow-500" />
+                  <AlertCircle className="h-3 w-3 ml-1 text-warning" />
                 )}
               </Badge>
             )}

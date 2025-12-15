@@ -128,3 +128,43 @@ pnpm build:web
 ## 📝 License
 
 [Add your license here]
+
+---
+
+## 📋 Changelog
+
+### Version 1.1 - UI/UX Consistency Update (December 15, 2025)
+
+**High Severity Fixes:**
+- Removed duplicate `styles/globals.css` file that conflicted with `app/globals.css` design tokens
+- Consolidated duplicate component libraries between `apps/web/components/ui/` and `packages/ui/src/`:
+  - Badge: Unified border-radius (`rounded-md`), font-weight (`font-medium`), and focus ring styles
+  - Dialog: Standardized overlay opacity (`bg-black/50`), border-radius (`rounded-lg`), and close button styling
+  - Card: Normalized CardHeader gap to `gap-2`
+  - Input: Unified border-radius to `rounded-md`
+
+**Medium Severity Fixes:**
+- Added semantic color tokens (`--success`, `--warning`, `--info`) to `globals.css` for consistent theming
+- Replaced hardcoded Tailwind colors with design tokens in:
+  - `explorer-sidebar-editable.tsx` - Table type icons
+  - `explorer-sidebar-enhanced.tsx` - Table type icons
+  - `version-switcher.tsx` - Status indicators and warning banners
+  - `inline-edit.tsx` - Save/Cancel button icons
+  - `explorer-navbar.tsx` - Warning indicators
+  - `toast.tsx` - Destructive state colors
+- Standardized focus ring implementation across all interactive components to `focus-visible:ring-ring/50 focus-visible:ring-[3px]`
+- Normalized form dialog spacing to consistent `py-4` padding
+- Fixed container padding inconsistency (explorer-navbar now uses `px-6` to match main navbar)
+- Added keyboard accessibility focus indicators to:
+  - Version history items (converted from `div` to `button`)
+  - Inline edit component (converted display span to focusable `button`)
+
+**Low Severity Fixes:**
+- Normalized title component typography across Dialog, Sheet, and Card (`text-lg leading-none font-semibold`)
+- Increased minimum badge text size from `text-[9px]` to `text-[10px]` for better readability
+
+### Version 1.0 - Initial Release
+- Initial codebase with Next.js frontend and FastAPI backend
+- Database schema visualization and design tool
+- User authentication with Supabase
+- Project and version management

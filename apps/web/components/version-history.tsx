@@ -42,9 +42,10 @@ export function VersionHistory({ projectId, currentVersion, onVersionSelect }: V
       <ScrollArea className="h-48">
         <div className="space-y-2">
           {versions.map((version) => (
-            <div
+            <button
               key={version.version}
-              className={`p-2 rounded border cursor-pointer transition-colors ${
+              type="button"
+              className={`w-full text-left p-2 rounded border cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                 version.version === currentVersion
                   ? 'bg-accent border-accent-foreground/20'
                   : 'hover:bg-muted'
@@ -68,7 +69,7 @@ export function VersionHistory({ projectId, currentVersion, onVersionSelect }: V
                   {version.name}
                 </p>
               )}
-            </div>
+            </button>
           ))}
         </div>
       </ScrollArea>

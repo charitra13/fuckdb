@@ -25,12 +25,12 @@ interface ExplorerSidebarEnhancedProps {
   hasUnsavedChanges?: boolean
 }
 
-// Table type icons
+// Table type icons using semantic design tokens
 const TABLE_TYPE_ICONS = {
-  fact: { icon: Database, color: "text-blue-500" },
-  dimension: { icon: Box, color: "text-green-500" },
-  bridge: { icon: Layers, color: "text-orange-500" },
-  staging: { icon: Package, color: "text-gray-500" },
+  fact: { icon: Database, color: "text-info" },
+  dimension: { icon: Box, color: "text-success" },
+  bridge: { icon: Layers, color: "text-warning" },
+  staging: { icon: Package, color: "text-muted-foreground" },
   default: { icon: TableIcon, color: "text-muted-foreground" }
 }
 
@@ -166,7 +166,7 @@ export function ExplorerSidebarEnhanced({
                               </span>
                               <Badge 
                                 variant={getTableTypeBadgeVariant(table.type)} 
-                                className="text-[9px] px-1 h-4"
+                                className="text-[10px] px-1 h-4"
                               >
                                 {table.type.substring(0, 3).toUpperCase()}
                               </Badge>

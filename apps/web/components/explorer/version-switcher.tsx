@@ -115,16 +115,16 @@ export function VersionSwitcher({
     
     if (!isLatest && versionsBehind > 0) {
       return (
-        <AlertTriangle className="h-3 w-3 text-yellow-500" />
+        <AlertTriangle className="h-3 w-3 text-warning" />
       )
     }
     
     if (isModified) {
-      return <span className="h-2 w-2 rounded-full bg-blue-500" />
+      return <span className="h-2 w-2 rounded-full bg-info" />
     }
     
     if (isLatest) {
-      return <Check className="h-3 w-3 text-green-500" />
+      return <Check className="h-3 w-3 text-success" />
     }
     
     return null
@@ -138,7 +138,7 @@ export function VersionSwitcher({
           className={cn(
             "h-8 justify-between gap-2 text-xs font-medium",
             className,
-            !isLatest && "border-yellow-500/50"
+            !isLatest && "border-warning/50"
           )}
           disabled={switching}
         >
@@ -266,9 +266,9 @@ export function VersionSwitcher({
         {!isLatest && versionsBehind > 0 && (
           <>
             <DropdownMenuSeparator />
-            <div className="p-2 text-xs text-yellow-700 dark:text-yellow-400 bg-yellow-100 dark:bg-yellow-950/30">
+            <div className="p-2 text-xs text-warning-foreground bg-warning/20">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="h-3 w-3" />
+                <AlertTriangle className="h-3 w-3 text-warning" />
                 <span>You are {versionsBehind} version{versionsBehind > 1 ? 's' : ''} behind</span>
               </div>
             </div>

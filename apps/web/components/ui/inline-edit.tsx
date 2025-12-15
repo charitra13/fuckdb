@@ -104,7 +104,7 @@ export function InlineEdit({
           disabled={isSaving}
           className={cn(
             "bg-background border border-input px-2 py-1 text-sm rounded-md",
-            "focus:outline-none focus:ring-1 focus:ring-ring focus:border-transparent",
+            "focus-visible:outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:border-ring",
             "disabled:opacity-50",
             multiline && "min-h-[60px] resize-y",
             className
@@ -119,18 +119,18 @@ export function InlineEdit({
           <button
             onClick={handleSave}
             disabled={isSaving}
-            className="p-1 hover:bg-accent rounded-sm disabled:opacity-50"
+            className="p-1 hover:bg-accent rounded-sm disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             title="Save (Enter)"
           >
-            <Check className="h-3 w-3 text-green-600" />
+            <Check className="h-3 w-3 text-success" />
           </button>
           <button
             onClick={handleCancel}
             disabled={isSaving}
-            className="p-1 hover:bg-accent rounded-sm disabled:opacity-50"
+            className="p-1 hover:bg-accent rounded-sm disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             title="Cancel (Esc)"
           >
-            <X className="h-3 w-3 text-red-600" />
+            <X className="h-3 w-3 text-destructive" />
           </button>
         </div>
       </div>
@@ -138,11 +138,20 @@ export function InlineEdit({
   }
 
   return (
-    <span
+    <button
+      type="button"
       onClick={() => !disabled && setIsEditing(true)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          if (!disabled) setIsEditing(true)
+        }
+      }}
+      disabled={disabled}
       className={cn(
-        "inline-block cursor-pointer",
+        "inline-block cursor-pointer text-left",
         "transition-colors duration-150",
+        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none rounded-sm",
         disabled && "cursor-not-allowed opacity-60",
         !value && "text-muted-foreground italic",
         className
@@ -152,6 +161,6 @@ export function InlineEdit({
       {showEditIcon && !disabled && (
         <Edit2 className="inline-block ml-1 h-3 w-3 opacity-0 group-hover:opacity-50 transition-opacity" />
       )}
-    </span>
+    </button>
   )
 }

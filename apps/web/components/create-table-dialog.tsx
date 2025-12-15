@@ -90,7 +90,7 @@ export function CreateTableDialog({ open, onOpenChange, projectId, version, sche
           <DialogDescription>Add a new table to the selected schema</DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 py-2">
+        <div className="grid gap-4 py-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label>Schema</Label>

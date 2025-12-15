@@ -57,7 +57,7 @@ export function EditProjectDialog({ open, onOpenChange, project, onUpdated }: Ed
           <DialogDescription>Update the project name and description</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
+        <div className="space-y-4 py-4">
           <div className="space-y-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
