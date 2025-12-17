@@ -2,10 +2,15 @@
 
 import { useState, useEffect } from "react"
 import { versionsApi } from "@/lib/api"
-import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ui/badge"
 import { Clock, Check } from "lucide-react"
+
+interface Version {
+  version: number
+  name?: string
+  is_latest?: boolean
+}
 
 interface VersionHistoryProps {
   projectId: string
@@ -14,7 +19,7 @@ interface VersionHistoryProps {
 }
 
 export function VersionHistory({ projectId, currentVersion, onVersionSelect }: VersionHistoryProps) {
-  const [versions, setVersions] = useState<any[]>([])
+  const [versions, setVersions] = useState<Version[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {

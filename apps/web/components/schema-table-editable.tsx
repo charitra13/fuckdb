@@ -1,9 +1,8 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState } from "react"
 import { motion } from "framer-motion"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ui/button"
 import { Key, LinkIcon, Plus, Trash2 } from "lucide-react"
@@ -12,7 +11,6 @@ import { InlineSelect, DATA_TYPES, CONSTRAINTS } from "@/components/ui/inline-se
 import { Checkbox } from "@/components/ui/checkbox"
 import type { Table as TableType, Column } from "@/lib/api"
 import { tablesApi } from "@/lib/api"
-import { cn } from "@/lib/utils"
 
 interface SchemaTableEditableProps {
   table: TableType
@@ -96,7 +94,7 @@ export function SchemaTableEditable({
   const handleColumnChange = async (
     columnIndex: number, 
     field: keyof Column, 
-    value: any
+    value: string | boolean | null | undefined
   ) => {
     const fieldId = `col-${columnIndex}-${field}`
     setIsSaving(fieldId)
@@ -167,7 +165,6 @@ export function SchemaTableEditable({
   }
 
   const handleConstraintChange = async (columnIndex: number, constraint: string) => {
-    const column = localTable.columns[columnIndex]
     const updates: Partial<Column> = {
       isPK: constraint === "PK",
       isFK: constraint === "FK",

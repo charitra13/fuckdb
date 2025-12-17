@@ -26,18 +26,20 @@ export function InlineEdit({
   const [isEditing, setIsEditing] = useState(false)
   const [editValue, setEditValue] = useState(value)
   const [isSaving, setIsSaving] = useState(false)
-  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   
   useEffect(() => {
     setEditValue(value)
   }, [value])
 
   useEffect(() => {
-    if (isEditing && inputRef.current) {
-      inputRef.current.focus()
-      inputRef.current.select()
+    const ref = multiline ? textareaRef.current : inputRef.current
+    if (isEditing && ref) {
+      ref.focus()
+      ref.select()
     }
-  }, [isEditing])
+  }, [isEditing, multiline])
 
   const handleSave = async () => {
     if (editValue === value) {
@@ -83,38 +85,55 @@ export function InlineEdit({
   }
 
   if (isEditing) {
-    const InputComponent = multiline ? "textarea" : "input"
     // Calculate width based on content or placeholder
     const textToMeasure = editValue || placeholder
     const charWidth = 0.6 // Approximate character width in ch units
     const calculatedWidth = Math.max(textToMeasure.length * charWidth, placeholder.length * charWidth) + 3
     
+    const sharedProps = {
+      value: editValue,
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setEditValue(e.target.value),
+      onKeyDown: handleKeyDown,
+      onBlur: () => {
+        if (!isSaving) {
+          handleSave()
+        }
+      },
+      disabled: isSaving,
+      placeholder,
+    }
+    
     return (
       <div className="inline-flex items-center gap-1">
-        <InputComponent
-          ref={inputRef as any}
-          value={editValue}
-          onChange={(e) => setEditValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onBlur={() => {
-            if (!isSaving) {
-              handleSave()
-            }
-          }}
-          disabled={isSaving}
-          className={cn(
-            "bg-background border border-input px-2 py-1 text-sm rounded-md",
-            "focus-visible:outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:border-ring",
-            "disabled:opacity-50",
-            multiline && "min-h-[60px] resize-y",
-            className
-          )}
-          placeholder={placeholder}
-          style={{
-            width: multiline ? '100%' : `${calculatedWidth}ch`,
-            minWidth: multiline ? 'auto' : `${placeholder.length * 0.6}ch`
-          }}
-        />
+        {multiline ? (
+          <textarea
+            ref={textareaRef}
+            {...sharedProps}
+            className={cn(
+              "bg-background border border-input px-2 py-1 text-sm rounded-md",
+              "focus-visible:outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:border-ring",
+              "disabled:opacity-50",
+              "min-h-[60px] resize-y",
+              className
+            )}
+            style={{ width: '100%' }}
+          />
+        ) : (
+          <input
+            ref={inputRef}
+            {...sharedProps}
+            className={cn(
+              "bg-background border border-input px-2 py-1 text-sm rounded-md",
+              "focus-visible:outline-none focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:border-ring",
+              "disabled:opacity-50",
+              className
+            )}
+            style={{
+              width: `${calculatedWidth}ch`,
+              minWidth: `${placeholder.length * 0.6}ch`
+            }}
+          />
+        )}
         <div className="flex gap-0.5">
           <button
             onClick={handleSave}

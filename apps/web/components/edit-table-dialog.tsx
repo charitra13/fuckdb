@@ -47,7 +47,9 @@ interface EditTableDialogProps {
   onUpdated?: () => void
 }
 
-export function EditTableDialog({ open, onOpenChange, projectId, version, schemaName: _schemaName, table, onUpdated }: EditTableDialogProps) {
+export function EditTableDialog({ open, onOpenChange, projectId, version, schemaName, table, onUpdated }: EditTableDialogProps) {
+  // schemaName is passed for context but not currently used in this component
+  void schemaName
   const [name, setName] = useState("")
   const [tableType, setTableType] = useState("dimension")
   const [description, setDescription] = useState("")

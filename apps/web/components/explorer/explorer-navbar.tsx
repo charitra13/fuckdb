@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import { 
   ChevronRight, 
   Save, 
@@ -25,7 +24,6 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { authApi } from "@/lib/api"
-import { cn } from "@/lib/utils"
 
 interface ExplorerNavbarProps {
   projectName: string
@@ -46,7 +44,7 @@ interface ExplorerNavbarProps {
 export function ExplorerNavbar({
   projectName,
   currentVersion,
-  versionName,
+  versionName: _versionName,
   isLatestVersion = true,
   hasUnsavedChanges = false,
   userName = "User",
@@ -58,6 +56,8 @@ export function ExplorerNavbar({
   canUndo = false,
   canRedo = false,
 }: ExplorerNavbarProps) {
+  // versionName is passed but not currently displayed in the UI
+  void _versionName
   const initials = userName
     .split(" ")
     .map((n) => n[0])

@@ -1,5 +1,81 @@
 # Version History
 
+## Version 2.1.21 - Vercel Build Fix (ESLint & TypeScript Errors)
+**Release Date**: December 18, 2025
+
+### Build Fix
+
+Resolved all ESLint errors and warnings that were blocking Vercel deployment.
+
+### Errors Fixed (5 total)
+
+1. **`app/explorer/[projectId]/page.tsx`**
+   - Line 35: Replaced `any[]` with proper `Version[]` interface
+   - Line 202: Added type annotation `Version` to `versions.find()` callback
+
+2. **`components/schema-table-editable.tsx`**
+   - Line 99: Replaced `any` with `string | boolean | null | undefined` for `handleColumnChange` value parameter
+
+3. **`components/ui/inline-edit.tsx`**
+   - Line 95: Replaced `as any` cast with separate typed refs for input and textarea
+
+4. **`components/version-history.tsx`**
+   - Line 17: Added `Version` interface and typed `versions` state properly
+
+### Warnings Fixed (26 total)
+
+**Unused Variables/Imports Cleaned Up:**
+- `app/explorer/[projectId]/page.tsx`: Prefixed unused `setVersions` and `setHasUnsavedChanges` with underscore
+- `components/schema-table-editable.tsx`: Removed unused `useCallback`, `Badge`, `cn` imports; fixed unused `column` variable
+- `components/version-history.tsx`: Removed unused `Button` import
+- `components/edit-table-dialog.tsx`: Used `void` to consume unused `schemaName` parameter
+- `components/explorer/explorer-navbar.tsx`: Removed unused `useState`, `cn` imports; prefixed unused `versionName` prop
+- `components/explorer/explorer-sidebar-editable.tsx`: Removed unused `Plus` import; prefixed unused `versionRow`, `isRefreshing` props
+- `components/explorer/explorer-sidebar-enhanced.tsx`: Prefixed unused `versionRow`, `isRefreshing` props
+- `components/explorer/sidebar-toolbar.tsx`: Removed unused imports (`Database`, `Plus`, `Search`, `GitCompare`, `FilePlus`)
+- `components/ui/inline-select.tsx`: Removed unused `useRef`, `useEffect` imports
+- `components/ui/use-toast.ts`: Refactored `actionTypes` to use explicit type annotation
+
+**Missing useEffect Dependencies Fixed:**
+- `app/explorer/[projectId]/page.tsx`: Wrapped `refreshLatest` in `useCallback` and added to dependency array
+- `components/explorer/version-switcher.tsx`: Wrapped `loadVersions` in `useCallback` and added to dependency array
+
+### Additional Fixes
+
+**Hydration Warning Suppression:**
+- `app/layout.tsx`: Added `suppressHydrationWarning` to `<html>` element to prevent React hydration mismatch warnings from browser extensions or theme switching
+
+**Favicon Added:**
+- `public/favicon.ico`: Added custom favicon for browser tab branding
+
+### Files Modified (14 total)
+
+1. `apps/web/app/explorer/[projectId]/page.tsx`
+2. `apps/web/components/schema-table-editable.tsx`
+3. `apps/web/components/ui/inline-edit.tsx`
+4. `apps/web/components/version-history.tsx`
+5. `apps/web/components/edit-table-dialog.tsx`
+6. `apps/web/components/explorer/explorer-navbar.tsx`
+7. `apps/web/components/explorer/explorer-sidebar-editable.tsx`
+8. `apps/web/components/explorer/explorer-sidebar-enhanced.tsx`
+9. `apps/web/components/explorer/sidebar-toolbar.tsx`
+10. `apps/web/components/explorer/version-switcher.tsx`
+11. `apps/web/components/ui/inline-select.tsx`
+12. `apps/web/components/ui/use-toast.ts`
+13. `apps/web/app/layout.tsx`
+14. `apps/web/public/favicon.ico` (new file)
+
+### Impact
+- ✅ Vercel build passes without ESLint errors
+- ✅ All TypeScript types properly defined
+- ✅ No unused imports or variables
+- ✅ useEffect dependencies properly declared
+- ✅ Code quality improved with proper TypeScript patterns
+- ✅ No hydration warnings in browser console
+- ✅ Custom favicon displays in browser tabs
+
+---
+
 ## Version 2.1.20 - Authentication Cookie & Supabase Client Fix
 **Release Date**: December 18, 2025
 

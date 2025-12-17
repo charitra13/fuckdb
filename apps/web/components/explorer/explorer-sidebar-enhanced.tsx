@@ -40,13 +40,16 @@ export function ExplorerSidebarEnhanced({
   onTableClick, 
   activeTableId, 
   currentVersion, 
-  versionRow, 
+  versionRow: _versionRow, 
   onCreateVersion, 
   onVersionChange,
   onCreateTable,
-  isRefreshing,
+  isRefreshing: _isRefreshing,
   hasUnsavedChanges = false
 }: ExplorerSidebarEnhancedProps) {
+  // versionRow and isRefreshing are passed for potential future use
+  void _versionRow
+  void _isRefreshing
   const [expandedSchemas, setExpandedSchemas] = useState<Set<string>>(new Set(Object.keys(schemas)))
   const [activeView, setActiveView] = useState<"explorer" | "history" | "settings">("explorer")
 

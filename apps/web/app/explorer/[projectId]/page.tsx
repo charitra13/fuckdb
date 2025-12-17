@@ -23,6 +23,14 @@ interface OpenTab {
   table: Table
 }
 
+interface Version {
+  version: number
+  name?: string
+  description?: string
+  is_latest?: boolean
+  created_at?: string
+}
+
 export default function ExplorerPage({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = use(params)
   const { user } = useUser()
@@ -32,9 +40,10 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
   const [error, setError] = useState<string | null>(null)
 
   const [versionRow, setVersionRow] = useState<{ version: number; name?: string; description?: string } | null>(null)
-  const [versions, setVersions] = useState<any[]>([])
+  // TODO: Populate versions list for keyboard navigation
+  const [versions, _setVersions] = useState<Version[]>([])
 
-  const refreshLatest = async () => {
+  const refreshLatest = useCallback(async () => {
     const latest = await versionsApi.latest(projectId)
     // Store the full version object, not just the number
     setVersionRow(latest.version ? {
@@ -48,7 +57,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
     } else {
       setSchemas({})
     }
-  }
+  }, [projectId])
 
   const handleVersionChange = useCallback(async (version: number) => {
     try {
@@ -108,7 +117,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
     return () => {
       mounted = false
     }
-  }, [projectId])
+  }, [projectId, refreshLatest])
 
   // Always show explorer, never show fallback screen
 
@@ -120,7 +129,8 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
   const [creatingTable, setCreatingTable] = useState(false)
   const [deletingTable, setDeletingTable] = useState<string | null>(null)
   const [activeSchemaName, setActiveSchemaName] = useState<string | null>(null)
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  // TODO: Implement unsaved changes tracking
+  const [hasUnsavedChanges, _setHasUnsavedChanges] = useState(false)
 
   const handleTableClick = (schemaName: string, tableName: string, table: Table) => {
     const tabId = `${schemaName}.${tableName}`
@@ -199,7 +209,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
         projectName={project?.name || "Project"}
         currentVersion={versionRow?.version}
         versionName={versionRow?.name}
-        isLatestVersion={!!versionRow && versions.find((v: any) => v.is_latest)?.version === versionRow.version}
+        isLatestVersion={!!versionRow && versions.find((v: Version) => v.is_latest)?.version === versionRow.version}
         hasUnsavedChanges={hasUnsavedChanges}
         userName={user?.full_name || user?.email || "User"}
         userEmail={user?.email}

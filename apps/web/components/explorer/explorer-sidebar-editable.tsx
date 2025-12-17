@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronRight, ChevronDown, TableIcon, Database, Box, Layers, Package, Plus, Trash2, Edit2 } from "lucide-react"
+import { ChevronRight, ChevronDown, TableIcon, Database, Box, Layers, Package, Trash2, Edit2 } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -50,16 +50,19 @@ export function ExplorerSidebarEditable({
   onTableClick, 
   activeTableId, 
   currentVersion, 
-  versionRow, 
+  versionRow: _versionRow, 
   onCreateVersion, 
   onVersionChange,
   onCreateTable,
   onDeleteTable,
   onRenameTable,
   onRenameSchema,
-  isRefreshing,
+  isRefreshing: _isRefreshing,
   hasUnsavedChanges = false
 }: ExplorerSidebarEditableProps) {
+  // versionRow and isRefreshing are passed for potential future use
+  void _versionRow
+  void _isRefreshing
   const [expandedSchemas, setExpandedSchemas] = useState<Set<string>>(new Set(Object.keys(schemas)))
   const [activeView, setActiveView] = useState<"explorer" | "history" | "settings">("explorer")
   const [editingItem, setEditingItem] = useState<string | null>(null)
