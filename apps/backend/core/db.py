@@ -5,7 +5,6 @@ Manages connections to Supabase (PostgreSQL) and MongoDB.
 
 from typing import Optional
 from supabase import create_client, Client
-from supabase.lib.client_options import ClientOptions
 from functools import lru_cache
 from .config import settings
 import logging
@@ -43,14 +42,12 @@ class DatabaseManager:
         Returns:
             Authenticated Supabase client
         """
-        options = ClientOptions(
-            headers={"Authorization": f"Bearer {jwt_token}"}
-        )
-        return create_client(
+        client = create_client(
             supabase_url=settings.SUPABASE_URL,
-            supabase_key=settings.SUPABASE_ANON_KEY,
-            options=options
+            supabase_key=settings.SUPABASE_ANON_KEY
         )
+        client.postgrest.auth(jwt_token)
+        return client
     
     @property
     def mongodb(self):

@@ -11,11 +11,11 @@ const nextConfig: NextConfig = {
     unoptimized: false,
   },
   async rewrites() {
-    // Proxy API calls to backend to keep same-origin for cookies (SameSite=Lax)
+    const backendUrl = process.env.BACKEND_URL || "http://127.0.0.1:8000";
     return [
       {
         source: "/api/:path*",
-        destination: "http://127.0.0.1:8000/api/:path*",
+        destination: `${backendUrl}/api/:path*`,
       },
     ];
   },

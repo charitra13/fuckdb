@@ -1,5 +1,49 @@
 # Version History
 
+## Version 2.1.20 - Authentication Cookie & Supabase Client Fix
+**Release Date**: December 18, 2025
+
+### Critical Bug Fixes
+
+1. **Cross-Origin Cookie Issue**
+   - Fixed 401 Unauthorized errors after successful login
+   - Root cause: Browser was at `localhost:3000` but API calls went to `http://127.0.0.1:8000` directly, causing cookies to not be sent due to different origins
+   - Solution: Frontend now uses relative API paths (`/api/v1/...`) which go through the Next.js proxy configured in `next.config.ts`
+
+2. **Supabase Client Incompatibility**
+   - Fixed 500 Internal Server Error: `'ClientOptions' object has no attribute 'storage'`
+   - Root cause: The `ClientOptions` API changed in newer versions of `supabase-py`
+   - Solution: Updated `get_authenticated_supabase()` to use `client.postgrest.auth(jwt_token)` instead of `ClientOptions` with custom headers
+
+### Technical Details
+
+- **Frontend Configuration** (`apps/web/next.config.ts`):
+  - Added configurable `BACKEND_URL` environment variable for the proxy destination
+  - Proxy rewrites `/api/*` requests to the backend server
+  - Cookies now work correctly as everything stays on `localhost:3000`
+
+- **Frontend Environment** (`apps/web/.env.local`):
+  - Removed `NEXT_PUBLIC_API_BASE_URL` to ensure frontend uses relative paths
+  - Added `BACKEND_URL=http://127.0.0.1:8000` for the proxy configuration
+
+- **Backend Database Module** (`apps/backend/core/db.py`):
+  - Removed unused `ClientOptions` import
+  - Updated `get_authenticated_supabase()` method to use the new authentication approach
+
+### Files Modified
+- `apps/backend/core/db.py`: Fixed Supabase authenticated client initialization
+- `apps/web/next.config.ts`: Made proxy backend URL configurable
+- `apps/web/.env.local`: Updated environment configuration
+
+### Impact
+- ✅ Login sets cookie on correct origin (`localhost:3000`)
+- ✅ Subsequent API calls include the session cookie
+- ✅ Supabase client properly authenticates with user's JWT
+- ✅ Projects can now be listed and created successfully
+- ✅ All authenticated API endpoints working correctly
+
+---
+
 ## Version 1.2.19 - Project Deletion Fix
 **Release Date**: October 7, 2025
 
