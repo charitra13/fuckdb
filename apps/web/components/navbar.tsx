@@ -16,9 +16,10 @@ import { authApi } from "@/lib/api"
 
 interface NavbarProps {
   userName?: string
+  userEmail?: string
 }
 
-export function Navbar({ userName = "User" }: NavbarProps) {
+export function Navbar({ userName = "User", userEmail }: NavbarProps) {
   const initials = userName
     .split(" ")
     .map((n) => n[0])
@@ -53,7 +54,9 @@ export function Navbar({ userName = "User" }: NavbarProps) {
             <DropdownMenuLabel>
               <div className="flex flex-col space-y-1">
                 <p className="text-sm font-medium leading-none">{userName}</p>
-                <p className="text-xs leading-none text-muted-foreground">user@example.com</p>
+                {userEmail && (
+                  <p className="text-xs leading-none text-muted-foreground">{userEmail}</p>
+                )}
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

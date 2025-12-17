@@ -14,6 +14,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { CreateTableDialog } from "@/components/create-table-dialog"
 import { DeleteTableDialog } from "@/components/delete-table-dialog"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
+import { useUser } from "@/hooks/use-user"
 
 interface OpenTab {
   id: string
@@ -24,6 +25,7 @@ interface OpenTab {
 
 export default function ExplorerPage({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = use(params)
+  const { user } = useUser()
   const [project, setProject] = useState<Project | null>(null)
   const [schemas, setSchemas] = useState<Record<string, Schema>>({})
   const [loading, setLoading] = useState(true)
@@ -199,7 +201,8 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
         versionName={versionRow?.name}
         isLatestVersion={!!versionRow && versions.find((v: any) => v.is_latest)?.version === versionRow.version}
         hasUnsavedChanges={hasUnsavedChanges}
-        userName="User"
+        userName={user?.full_name || user?.email || "User"}
+        userEmail={user?.email}
         breadcrumbs={activeTab ? [
           { label: activeSchemaName || "public" },
           { label: openTabs.find(t => t.id === activeTab)?.tableName || "" }

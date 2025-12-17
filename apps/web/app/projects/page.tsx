@@ -12,6 +12,7 @@ import { Search, Plus, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { useUser } from "@/hooks/use-user"
 
 const container = {
   hidden: { opacity: 0 },
@@ -29,6 +30,7 @@ const item = {
 }
 
 export default function ProjectsPage() {
+  const { user } = useUser()
   const [searchQuery, setSearchQuery] = useState("")
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [projects, setProjects] = useState<Project[]>([])
@@ -67,7 +69,7 @@ export default function ProjectsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar userName="John Doe" />
+      <Navbar userName={user?.full_name || user?.email || "User"} userEmail={user?.email} />
 
       <main className="container mx-auto px-6 py-8">
         <motion.div

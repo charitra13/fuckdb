@@ -8,6 +8,7 @@ import { projectsApi, type Project } from "@/lib/api"
 import { Database, Clock, FolderOpen } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { useUser } from "@/hooks/use-user"
 
 const container = {
   hidden: { opacity: 0 },
@@ -25,6 +26,7 @@ const item = {
 }
 
 export default function DashboardPage() {
+  const { user } = useUser()
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -47,7 +49,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar userName="User" />
+      <Navbar userName={user?.full_name || user?.email || "User"} userEmail={user?.email} />
 
       <main className="container mx-auto px-6 py-8">
         <motion.div

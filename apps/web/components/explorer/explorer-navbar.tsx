@@ -34,6 +34,7 @@ interface ExplorerNavbarProps {
   isLatestVersion?: boolean
   hasUnsavedChanges?: boolean
   userName?: string
+  userEmail?: string
   breadcrumbs?: Array<{ label: string; onClick?: () => void }>
   onSave?: () => void
   onUndo?: () => void
@@ -49,6 +50,7 @@ export function ExplorerNavbar({
   isLatestVersion = true,
   hasUnsavedChanges = false,
   userName = "User",
+  userEmail,
   breadcrumbs = [],
   onSave,
   onUndo,
@@ -190,9 +192,11 @@ export function ExplorerNavbar({
             <DropdownMenuLabel>
               <div className="flex flex-col space-y-1">
                 <p className="text-sm font-medium leading-none">{userName}</p>
-                <p className="text-xs leading-none text-muted-foreground">
-                  user@example.com
-                </p>
+                {userEmail && (
+                  <p className="text-xs leading-none text-muted-foreground">
+                    {userEmail}
+                  </p>
+                )}
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
