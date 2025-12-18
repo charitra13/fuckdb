@@ -41,7 +41,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
 
   const [versionRow, setVersionRow] = useState<{ version: number; name?: string; description?: string } | null>(null)
   // TODO: Populate versions list for keyboard navigation
-  const [versions, _setVersions] = useState<Version[]>([])
+  const [versions] = useState<Version[]>([])
 
   const refreshLatest = useCallback(async () => {
     const latest = await versionsApi.latest(projectId)
@@ -130,7 +130,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
   const [deletingTable, setDeletingTable] = useState<string | null>(null)
   const [activeSchemaName, setActiveSchemaName] = useState<string | null>(null)
   // TODO: Implement unsaved changes tracking
-  const [hasUnsavedChanges, _setHasUnsavedChanges] = useState(false)
+  const [hasUnsavedChanges] = useState(false)
 
   const handleTableClick = (schemaName: string, tableName: string, table: Table) => {
     const tabId = `${schemaName}.${tableName}`
