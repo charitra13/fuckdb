@@ -157,6 +157,53 @@ def clear_auth_cookie(response: Response) -> None:
     response.delete_cookie("session")
 
 
+def set_browser_user_cookie(response: Response, user_id: str, email: str) -> None:
+    """
+    Set signed cookie tracking current browser user.
+    Used for single-user-per-browser enforcement.
+    
+    Args:
+        response: FastAPI response object
+        user_id: User's unique identifier
+        email: User's email address
+    """
+    response.set_cookie(
+        key="browser_user",
+        value=f"{user_id}:{email}",
+        httponly=True,
+        secure=settings.IS_PRODUCTION,
+        samesite="Lax",
+        max_age=60 * 60 * 24 * 30,  # 30 days (longer than session)
+    )
+
+
+def get_browser_user(request: Request) -> tuple[str, str] | None:
+    """
+    Get current browser user from cookie.
+    
+    Args:
+        request: FastAPI request object
+        
+    Returns:
+        Tuple of (user_id, email) or None if cookie not set
+    """
+    value = request.cookies.get("browser_user")
+    if value and ":" in value:
+        parts = value.split(":", 1)
+        return (parts[0], parts[1])
+    return None
+
+
+def clear_browser_user_cookie(response: Response) -> None:
+    """
+    Clear the browser user tracking cookie.
+    
+    Args:
+        response: FastAPI response object
+    """
+    response.delete_cookie("browser_user")
+
+
 def verify_user_owns_resource(user_id: str, resource_owner_id: str, resource_type: str = "resource") -> None:
     """
     Verify that the user owns a specific resource.

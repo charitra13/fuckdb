@@ -233,6 +233,9 @@ export const authApi = {
 
   logout: () => request("/api/v1/auth/logout", "POST"),
 
+  /** Force logout - clears session without auth, used for session conflicts */
+  forceLogout: () => request("/api/v1/auth/force-logout", "POST"),
+
   me: () => request("/api/v1/auth/me", "GET"),
 
   profile: () => request("/api/v1/auth/profile", "GET"),

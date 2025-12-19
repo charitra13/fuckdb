@@ -4,11 +4,19 @@ import type React from "react"
 
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { Database, Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react"
+import { Database, Mail, Lock, ArrowRight, Eye, EyeOff, AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { authApi } from "@/lib/api"
@@ -20,10 +28,13 @@ export default function LoginPage() {
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [conflictEmail, setConflictEmail] = useState<string | null>(null)
+  const [forceLogoutLoading, setForceLogoutLoading] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
     setError("")
+    setConflictEmail(null)
 
     if (!email || !password) {
       setError("Please fill in all fields")
@@ -35,10 +46,33 @@ export default function LoginPage() {
       await authApi.login(email, password)
       router.push("/dashboard")
     } catch (err: unknown) {
-      const msg = typeof err === 'object' && err && 'message' in err ? String((err as { message?: unknown }).message) : 'Login failed'
+      const typedErr = err as { status?: number; data?: { code?: string; current_user_email?: string }; message?: string }
+      
+      // Handle session conflict (409)
+      if (typedErr.status === 409 && typedErr.data?.code === "SESSION_CONFLICT") {
+        setConflictEmail(typedErr.data.current_user_email || "another user")
+        return
+      }
+      
+      const msg = typedErr.message || 'Login failed'
       setError(msg)
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleForceLogout = async () => {
+    try {
+      setForceLogoutLoading(true)
+      await authApi.forceLogout()
+      setConflictEmail(null)
+      // Retry login after clearing session
+      await handleSubmit()
+    } catch {
+      setError("Failed to clear existing session")
+      setConflictEmail(null)
+    } finally {
+      setForceLogoutLoading(false)
     }
   }
 
@@ -129,6 +163,30 @@ export default function LoginPage() {
           </CardFooter>
         </Card>
       </motion.div>
+
+      {/* Session Conflict Dialog */}
+      <Dialog open={!!conflictEmail} onOpenChange={() => setConflictEmail(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Session Conflict
+            </DialogTitle>
+            <DialogDescription className="pt-2">
+              <strong className="text-foreground">{conflictEmail}</strong> is currently logged in on this browser.
+              You must logout first to continue.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setConflictEmail(null)} disabled={forceLogoutLoading}>
+              Cancel
+            </Button>
+            <Button onClick={handleForceLogout} disabled={forceLogoutLoading}>
+              {forceLogoutLoading ? "Logging out..." : "Logout & Continue"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

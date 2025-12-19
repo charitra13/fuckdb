@@ -12,7 +12,10 @@ from core.security import (
     get_current_user, 
     set_auth_cookie, 
     clear_auth_cookie,
-    get_user_id
+    get_user_id,
+    set_browser_user_cookie,
+    get_browser_user,
+    clear_browser_user_cookie
 )
 from core.logger import get_logger
 
@@ -110,12 +113,17 @@ def signup(user: UserSignup):
 
 
 @router.post("/login", response_model=LoginResponse)
-def login(user: UserLogin, response: Response):
+def login(user: UserLogin, request: Request, response: Response):
     """
     Authenticate user and create session.
     Sets JWT token in secure HTTP-only cookie.
+    Returns 409 if a different user is already logged in on this browser.
     """
     try:
+        # Check for existing browser user
+        existing_user = get_browser_user(request)
+        
+        # Authenticate with Supabase
         result = supabase.auth.sign_in_with_password({
             "email": user.email,
             "password": user.password
@@ -127,8 +135,23 @@ def login(user: UserLogin, response: Response):
                 detail="Invalid email or password"
             )
         
+        # Check for conflict AFTER successful auth
+        if existing_user:
+            existing_id, existing_email = existing_user
+            if existing_id != result.user.id:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "code": "SESSION_CONFLICT",
+                        "message": "Another user is logged in. Please logout first.",
+                        "current_user_email": existing_email
+                    }
+                )
+        
         # Set authentication cookie
         set_auth_cookie(response, result.session.access_token)
+        # Set browser user tracking cookie
+        set_browser_user_cookie(response, result.user.id, user.email)
         
         logger.info(f"User login successful: {user.email}")
         
@@ -149,14 +172,31 @@ def login(user: UserLogin, response: Response):
 def logout(response: Response):
     """
     Logout current user and clear session.
-    Removes authentication cookie.
+    Removes authentication and browser user cookies.
     """
     clear_auth_cookie(response)
+    clear_browser_user_cookie(response)
     logger.info("User logged out")
     
     return {
         "status": "success",
         "message": "Logged out successfully"
+    }
+
+
+@router.post("/force-logout")
+def force_logout(response: Response):
+    """
+    Clear browser session without requiring authentication.
+    Used when a different user wants to login on this browser.
+    """
+    clear_auth_cookie(response)
+    clear_browser_user_cookie(response)
+    logger.info("Force logout executed")
+    
+    return {
+        "status": "success",
+        "message": "Session cleared"
     }
 
 

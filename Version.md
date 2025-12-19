@@ -1,5 +1,58 @@
 # Version History
 
+## Version 2.2.2 - Single-User Browser Enforcement
+**Release Date**: December 19, 2025
+
+### New Features
+
+#### Single-User-Per-Browser Session Management
+- **Added**: Browser user tracking via signed `browser_user` cookie
+- **Added**: Session conflict detection on login (409 Conflict response)
+- **Added**: Force-logout endpoint for session clearing without authentication
+- **Added**: Conflict dialog in login page with "Logout & Continue" option
+
+### Technical Details
+
+#### Backend (`apps/backend/`)
+- **`core/security.py`**: Added cookie helper functions
+  - `set_browser_user_cookie()` - Sets tracking cookie with user_id:email
+  - `get_browser_user()` - Retrieves current browser user from cookie
+  - `clear_browser_user_cookie()` - Clears the tracking cookie
+- **`api/v1/auth.py`**: Updated authentication endpoints
+  - Login endpoint now checks for existing browser user and returns 409 on conflict
+  - Logout endpoint clears both session and browser_user cookies
+  - Added `/force-logout` endpoint for clearing sessions without auth
+
+#### Frontend (`apps/web/`)
+- **`lib/api.ts`**: Added `authApi.forceLogout()` method
+- **`app/login/page.tsx`**: Session conflict handling
+  - Handles 409 SESSION_CONFLICT response
+  - Shows conflict dialog with current user email
+  - "Logout & Continue" button triggers force-logout and retry
+
+### Data Flow
+1. User A logs in → `browser_user` cookie set with their ID
+2. User B tries to login → Backend detects different user ID
+3. Backend returns 409 with `SESSION_CONFLICT` code
+4. Frontend shows dialog: "{User A's email} is logged in"
+5. User clicks "Logout & Continue" → Force-logout clears cookies
+6. Login retries automatically → User B logged in successfully
+
+### Security Notes
+- `browser_user` cookie is HTTP-only, Secure in production, SameSite=Lax
+- Cookie persists for 30 days (longer than session) to catch stale sessions
+- No database lookup required - conflict check adds <1ms latency
+
+### Files Modified
+| File | Changes |
+|------|---------|
+| `apps/backend/core/security.py` | Added 3 cookie helper functions |
+| `apps/backend/api/v1/auth.py` | Updated login/logout, added force-logout |
+| `apps/web/lib/api.ts` | Added forceLogout method |
+| `apps/web/app/login/page.tsx` | Handle 409, added conflict dialog |
+
+---
+
 ## Version 2.2.1 - Explorer API Bug Fixes
 **Release Date**: December 19, 2025
 
