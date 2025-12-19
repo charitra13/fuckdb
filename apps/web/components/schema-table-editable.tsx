@@ -51,43 +51,93 @@ export function SchemaTableEditable({
   const [isSaving, setIsSaving] = useState<string | null>(null)
   const { confirm, alert } = useConfirmation()
 
+  // Helper to convert frontend columns to backend format
+  const columnsToBackendFormat = (columns: Column[]) => {
+    return columns.map(c => ({
+      name: c.name,
+      data_type: c.type,
+      key: c.isPK ? "PK" : c.isFK ? "FK" : c.isUnique ? "UK" : undefined,
+      nullable: c.isNullable !== false,
+      is_unique: c.isUnique === true,
+      is_indexed: c.isIndexed === true,
+      default_value: c.defaultValue || undefined,
+      description: c.description || undefined,
+    }))
+  }
+
   const handleTableNameChange = async (newName: string) => {
+    if (newName === localTable.name) return
     setIsSaving("table-name")
     try {
-      // TODO: Call API to update table name
-      console.log("Update table name:", newName)
+      await tablesApi.patch(projectId, version, localTable.name, {
+        name: newName,
+        schema_name: schemaName,
+        table_type: localTable.type,
+        description: localTable.description,
+        columns: columnsToBackendFormat(localTable.columns)
+      })
       setLocalTable({ ...localTable, name: newName })
       onUpdate()
     } catch (error) {
       console.error("Failed to update table name:", error)
+      await alert({
+        title: "Error",
+        description: "Failed to update table name. Please try again.",
+        confirmText: "OK",
+        variant: "destructive"
+      })
     } finally {
       setIsSaving(null)
     }
   }
 
   const handleTableDescriptionChange = async (newDescription: string) => {
+    if (newDescription === localTable.description) return
     setIsSaving("table-desc")
     try {
-      // TODO: Call API to update table description
-      console.log("Update table description:", newDescription)
+      await tablesApi.patch(projectId, version, localTable.name, {
+        name: localTable.name,
+        schema_name: schemaName,
+        table_type: localTable.type,
+        description: newDescription,
+        columns: columnsToBackendFormat(localTable.columns)
+      })
       setLocalTable({ ...localTable, description: newDescription })
       onUpdate()
     } catch (error) {
       console.error("Failed to update table description:", error)
+      await alert({
+        title: "Error",
+        description: "Failed to update table description. Please try again.",
+        confirmText: "OK",
+        variant: "destructive"
+      })
     } finally {
       setIsSaving(null)
     }
   }
 
   const handleTableTypeChange = async (newType: string) => {
+    if (newType === localTable.type) return
     setIsSaving("table-type")
     try {
-      // TODO: Call API to update table type
-      console.log("Update table type:", newType)
+      await tablesApi.patch(projectId, version, localTable.name, {
+        name: localTable.name,
+        schema_name: schemaName,
+        table_type: newType,
+        description: localTable.description,
+        columns: columnsToBackendFormat(localTable.columns)
+      })
       setLocalTable({ ...localTable, type: newType })
       onUpdate()
     } catch (error) {
       console.error("Failed to update table type:", error)
+      await alert({
+        title: "Error",
+        description: "Failed to update table type. Please try again.",
+        confirmText: "OK",
+        variant: "destructive"
+      })
     } finally {
       setIsSaving(null)
     }
@@ -101,23 +151,36 @@ export function SchemaTableEditable({
     const fieldId = `col-${columnIndex}-${field}`
     setIsSaving(fieldId)
     try {
-      // TODO: Call API to update column
-      console.log(`Update column ${columnIndex} ${field}:`, value)
       const updatedColumns = [...localTable.columns]
       updatedColumns[columnIndex] = {
         ...updatedColumns[columnIndex],
         [field]: value
       }
+      
+      await tablesApi.patch(projectId, version, localTable.name, {
+        name: localTable.name,
+        schema_name: schemaName,
+        table_type: localTable.type,
+        description: localTable.description,
+        columns: columnsToBackendFormat(updatedColumns)
+      })
+      
       setLocalTable({ ...localTable, columns: updatedColumns })
       onUpdate()
     } catch (error) {
       console.error("Failed to update column:", error)
+      await alert({
+        title: "Error",
+        description: "Failed to update column. Please try again.",
+        confirmText: "OK",
+        variant: "destructive"
+      })
     } finally {
       setIsSaving(null)
     }
   }
 
-  const handleAddColumn = () => {
+  const handleAddColumn = async () => {
     const newColumn: Column = {
       name: `column_${localTable.columns.length + 1}`,
       type: "varchar",
@@ -126,10 +189,31 @@ export function SchemaTableEditable({
       isNullable: true,
       description: ""
     }
-    setLocalTable({ 
-      ...localTable, 
-      columns: [...localTable.columns, newColumn] 
-    })
+    const updatedColumns = [...localTable.columns, newColumn]
+    
+    setIsSaving("add-column")
+    try {
+      await tablesApi.patch(projectId, version, localTable.name, {
+        name: localTable.name,
+        schema_name: schemaName,
+        table_type: localTable.type,
+        description: localTable.description,
+        columns: columnsToBackendFormat(updatedColumns)
+      })
+      
+      setLocalTable({ ...localTable, columns: updatedColumns })
+      onUpdate()
+    } catch (error) {
+      console.error("Failed to add column:", error)
+      await alert({
+        title: "Error",
+        description: "Failed to add column. Please try again.",
+        confirmText: "OK",
+        variant: "destructive"
+      })
+    } finally {
+      setIsSaving(null)
+    }
   }
 
   const handleDeleteColumn = async (index: number) => {
@@ -175,20 +259,46 @@ export function SchemaTableEditable({
   const getConstraintValue = (column: Column): string => {
     if (column.isPK) return "PK"
     if (column.isFK) return "FK"
+    if (column.isUnique) return "UK"
     if (!column.isNullable) return "NOT_NULL"
     return ""
   }
 
   const handleConstraintChange = async (columnIndex: number, constraint: string) => {
-    const updates: Partial<Column> = {
+    // Build updated columns with all constraint changes at once
+    const updatedColumns = [...localTable.columns]
+    updatedColumns[columnIndex] = {
+      ...updatedColumns[columnIndex],
       isPK: constraint === "PK",
       isFK: constraint === "FK",
+      isUnique: constraint === "UK",
       isNullable: constraint !== "NOT_NULL" && constraint !== "PK"
     }
     
-    await handleColumnChange(columnIndex, "isPK", updates.isPK)
-    await handleColumnChange(columnIndex, "isFK", updates.isFK)
-    await handleColumnChange(columnIndex, "isNullable", updates.isNullable)
+    const fieldId = `col-${columnIndex}-constraint`
+    setIsSaving(fieldId)
+    try {
+      await tablesApi.patch(projectId, version, localTable.name, {
+        name: localTable.name,
+        schema_name: schemaName,
+        table_type: localTable.type,
+        description: localTable.description,
+        columns: columnsToBackendFormat(updatedColumns)
+      })
+      
+      setLocalTable({ ...localTable, columns: updatedColumns })
+      onUpdate()
+    } catch (error) {
+      console.error("Failed to update constraint:", error)
+      await alert({
+        title: "Error",
+        description: "Failed to update constraint. Please try again.",
+        confirmText: "OK",
+        variant: "destructive"
+      })
+    } finally {
+      setIsSaving(null)
+    }
   }
 
   const TABLE_TYPES = [

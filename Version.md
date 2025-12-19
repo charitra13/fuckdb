@@ -1,5 +1,154 @@
 # Version History
 
+## Version 2.2.1 - Explorer API Bug Fixes
+**Release Date**: December 19, 2025
+
+### Bug Fixes
+
+This release addresses 10 bugs identified in the API audit report affecting the Explorer page's DELETE and EDIT operations for schemas, tables, and columns.
+
+#### BUG-001 & BUG-002: Sidebar Table Operations
+- **Fixed**: `onDeleteTable` now properly triggers `DeleteTableDialog` and calls `tablesApi.remove()`
+- **Fixed**: `onRenameTable` now calls `tablesApi.patch()` to persist table name changes
+- **Fixed**: Tab cleanup when a deleted table was open
+
+#### BUG-003: Schema Rename
+- **Added**: New backend endpoint `PATCH /api/v1/tables/projects/{project_id}/versions/{version}/schemas/{schema_name}`
+- **Added**: `schemasApi.rename()` method in frontend API client
+- **Fixed**: `onRenameSchema` now persists schema name changes to MongoDB
+
+#### BUG-004 to BUG-007: Schema Table Editor
+- **Fixed**: `handleTableNameChange()` now calls `tablesApi.patch()` to persist changes
+- **Fixed**: `handleTableDescriptionChange()` now calls `tablesApi.patch()` to persist changes
+- **Fixed**: `handleTableTypeChange()` now calls `tablesApi.patch()` to persist changes
+- **Fixed**: `handleColumnChange()` now calls `tablesApi.patch()` to persist changes
+- **Added**: `columnsToBackendFormat()` helper for proper column serialization
+- **Fixed**: `handleAddColumn()` now persists new columns to backend
+
+#### BUG-008: Constraint Handling
+- **Fixed**: Extended `Column` type to include `isUnique`, `isIndexed`, `defaultValue`
+- **Fixed**: Updated `CONSTRAINTS` dropdown to use correct values (`UK` for Unique)
+- **Fixed**: `getConstraintValue()` and `handleConstraintChange()` now correctly map UI values to backend flags
+- **Removed**: Unsupported CHECK and DEFAULT constraints from dropdown
+
+#### BUG-009: API Contract Mismatch
+- **Fixed**: `create-table-dialog.tsx` now sends `"PK"` and `"FK"` instead of `"PRIMARY"` and `"FOREIGN"`
+- **Fixed**: `edit-table-dialog.tsx` now sends correct key values
+
+#### BUG-010: Columns API Cleanup
+- **Deprecated**: All endpoints in `columns.py` now return HTTP 410 Gone
+- **Added**: Deprecation notices pointing users to the Tables API
+
+### Files Modified
+
+#### Frontend
+- `apps/web/app/explorer/[projectId]/page.tsx` - Wired up sidebar callbacks
+- `apps/web/components/schema-table-editable.tsx` - Added API persistence
+- `apps/web/components/create-table-dialog.tsx` - Fixed key values
+- `apps/web/components/edit-table-dialog.tsx` - Fixed key values
+- `apps/web/components/ui/inline-select.tsx` - Updated constraints
+- `apps/web/lib/api.ts` - Extended Column type, added schemasApi
+
+#### Backend
+- `apps/backend/api/v1/tables.py` - Added schema rename endpoint
+- `apps/backend/api/v1/columns.py` - Deprecated endpoints
+
+### Technical Details
+- All inline edits in SchemaTableEditable now trigger immediate API calls
+- Column constraints properly mapped: PK → isPK, FK → isFK, UK → isUnique, NOT_NULL → !isNullable
+- Schema renaming updates all tables within the schema in MongoDB
+- Tab state properly maintained after table delete/rename operations
+
+### Impact
+- ✅ All CRUD operations on tables/columns now persist to database
+- ✅ Constraint handling works correctly for PK, FK, UK, and NOT_NULL
+- ✅ API contract between frontend and backend is consistent
+- ✅ Schema rename operations work end-to-end
+
+---
+
+## Version 2.2 - Multi-Schema Support
+**Release Date**: December 19, 2025
+
+### New Features
+
+#### Schema Creation from Sidebar
+- Added "Create Schema" button to the explorer sidebar toolbar (Database icon)
+- New keyboard shortcut: ⇧⌘N (Shift+Cmd+N) / Ctrl+Shift+N
+- Schemas appear immediately in sidebar with "empty" badge indicator
+- Pending schemas persist until first table is added (hybrid model)
+
+#### CreateSchemaDialog Component
+New modal dialog for schema creation with:
+- Real-time name validation (client-side + server-side)
+- Reserved name checking (public, pg_catalog, information_schema)
+- Duplicate schema detection
+- Visual validation feedback (checkmark/error icons)
+- Optional description field
+
+#### Enhanced Table Creation
+Updated CreateTableDialog with ability to create tables in new schemas:
+- "Create new schema..." option at bottom of schema dropdown
+- Inline schema name validation when creating new schema
+- Seamless workflow from schema creation to table creation
+
+### Backend Changes
+
+#### New SchemaNameValidator Class
+Location: `apps/backend/models/dictionary.py`
+- Pattern: `^[a-z][a-z0-9_]{0,62}$`
+- Reserved names: public, pg_catalog, information_schema, pg_toast, pg_temp
+- Returns tuple of (is_valid, error_message)
+
+#### New API Endpoint
+`GET /api/v1/tables/projects/{project_id}/versions/{version}/schemas/validate`
+- Validates schema names without creating them
+- Checks naming rules and collision with existing schemas
+- Returns: `{ valid: boolean, name: string, exists?: boolean, error?: string }`
+
+### Frontend Changes
+
+#### New Files
+- `apps/web/components/create-schema-dialog.tsx` - Schema creation dialog
+
+#### Modified Files
+- `apps/web/components/explorer/sidebar-toolbar.tsx` - Added Create Schema button
+- `apps/web/components/explorer/explorer-sidebar-editable.tsx`:
+  - Added `pendingSchemas` and `onCreateSchema` props
+  - Visual indicator for empty/pending schemas
+  - Context menu "Add Schema" option
+- `apps/web/components/create-table-dialog.tsx` - Enhanced schema selection
+- `apps/web/lib/api.ts` - Added `schemasApi.validate()` method
+- `apps/web/app/explorer/[projectId]/page.tsx`:
+  - Added pendingSchemas state management
+  - displaySchemas merge logic
+  - Keyboard shortcut for schema creation
+
+### UI/UX Improvements
+- Empty schemas show "empty" badge in sidebar
+- Pending schemas appear with slightly dimmed styling and italic text
+- "No schemas found" state now shows "Create your first schema" button
+- Empty expanded schemas show "No tables yet. Add one" prompt
+
+### Technical Details
+- Schemas remain implicit in MongoDB (no schema entity, just schema_name on tables)
+- Pending schemas stored in React state, lost on page refresh (acceptable tradeoff)
+- Schema is persisted when first table with that schema_name is created
+- Clean separation between pending (local) and persisted (backend) schemas
+
+### Files Changed
+- `apps/backend/models/dictionary.py`
+- `apps/backend/api/v1/tables.py`
+- `apps/web/components/create-schema-dialog.tsx` (new)
+- `apps/web/components/explorer/sidebar-toolbar.tsx`
+- `apps/web/components/explorer/explorer-sidebar-editable.tsx`
+- `apps/web/components/create-table-dialog.tsx`
+- `apps/web/lib/api.ts`
+- `apps/web/app/explorer/[projectId]/page.tsx`
+- `README.md`
+
+---
+
 ## Version 2.1.21 - Vercel Build Fix (ESLint & TypeScript Errors)
 **Release Date**: December 18, 2025
 

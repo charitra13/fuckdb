@@ -81,6 +81,9 @@ export type Column = {
   isPK?: boolean;
   isFK?: boolean;
   isNullable?: boolean;
+  isUnique?: boolean;
+  isIndexed?: boolean;
+  defaultValue?: string;
   description?: string;
 };
 
@@ -157,6 +160,9 @@ export function mapDictionaryToSchemasUI(dict: BackendDictionary): Record<string
             isPK: (c.key === "PK" || c.key === "PRIMARY") || c.isPK === true,
             isFK: (c.key === "FK" || c.key === "FOREIGN") || c.isFK === true,
             isNullable: c.nullable !== false, // default true
+            isUnique: (c.key === "UK" || c.key === "UNIQUE") || c.is_unique === true,
+            isIndexed: c.is_indexed === true,
+            defaultValue: c.default_value,
             description: c.description,
           }));
           tables[tableName] = {
@@ -191,9 +197,12 @@ export function mapDictionaryToSchemasUI(dict: BackendDictionary): Record<string
         const columns: Column[] = columnsArr.map((c: any) => ({
           name: c.name,
           type: c.data_type || c.type || "text",
-          isPK: (c.key === "PRIMARY") || c.isPK === true,
-          isFK: (c.key === "FOREIGN") || c.isFK === true,
+          isPK: (c.key === "PK" || c.key === "PRIMARY") || c.isPK === true,
+          isFK: (c.key === "FK" || c.key === "FOREIGN") || c.isFK === true,
           isNullable: c.nullable !== false, // default true
+          isUnique: (c.key === "UK" || c.key === "UNIQUE") || c.is_unique === true,
+          isIndexed: c.is_indexed === true,
+          defaultValue: c.default_value,
           description: c.description,
         }));
         tables[tableName] = {
@@ -316,6 +325,18 @@ export const tablesApi = {
   
   deleteColumn: (projectId: string, version: number, table_name: string, column_name: string, schema_name = "public") =>
     request(`/api/v1/tables/projects/${projectId}/versions/${version}/tables/${encodeURIComponent(table_name)}/columns/${encodeURIComponent(column_name)}?schema_name=${encodeURIComponent(schema_name)}`, "DELETE"),
+};
+
+// ---------- API: Schemas ----------
+export const schemasApi = {
+  rename: (projectId: string, version: number, oldName: string, newName: string) =>
+    request(`/api/v1/tables/projects/${projectId}/versions/${version}/schemas/${encodeURIComponent(oldName)}?new_name=${encodeURIComponent(newName)}`, "PATCH"),
+  
+  validate: (projectId: string, version: number, name: string) =>
+    request<{ data: { valid: boolean; name: string; exists?: boolean; error?: string } }>(
+      `/api/v1/tables/projects/${projectId}/versions/${version}/schemas/validate?name=${encodeURIComponent(name)}`,
+      "GET"
+    ),
 };
 
 // ---------- API: Health ----------

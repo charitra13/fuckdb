@@ -80,7 +80,7 @@ export function EditTableDialog({ open, onOpenChange, projectId, version, schema
         columns: columns.map((c) => ({
           name: c.name.trim(),
           data_type: c.type.trim(),
-          key: c.isPK ? "PRIMARY" : c.isFK ? "FOREIGN" : undefined,
+          key: c.isPK ? "PK" : c.isFK ? "FK" : undefined,
           nullable: c.isNullable !== false,
           description: c.description?.trim() || undefined,
         })),

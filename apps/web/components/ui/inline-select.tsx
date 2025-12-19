@@ -125,13 +125,11 @@ export const DATA_TYPES = [
   { label: "BYTEA", value: "bytea" },
 ]
 
-// Common constraints
+// Common constraints - aligned with backend ColumnKey enum
 export const CONSTRAINTS = [
   { label: "None", value: "" },
   { label: "Primary Key", value: "PK" },
   { label: "Foreign Key", value: "FK" },
-  { label: "Unique", value: "UNIQUE" },
+  { label: "Unique", value: "UK" },
   { label: "Not Null", value: "NOT_NULL" },
-  { label: "Check", value: "CHECK" },
-  { label: "Default", value: "DEFAULT" },
 ]

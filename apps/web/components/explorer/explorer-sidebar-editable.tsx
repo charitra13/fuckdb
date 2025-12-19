@@ -22,6 +22,7 @@ import {
 interface ExplorerSidebarEditableProps {
   project: Project
   schemas: Record<string, Schema>
+  pendingSchemas?: Set<string>
   onTableClick: (schemaName: string, tableName: string, table: Table) => void
   activeTableId: string | null
   currentVersion?: number | null
@@ -29,6 +30,7 @@ interface ExplorerSidebarEditableProps {
   onCreateVersion: () => void
   onVersionChange: (version: number) => Promise<void>
   onCreateTable: () => void
+  onCreateSchema: () => void
   onDeleteTable?: (schemaName: string, tableName: string) => void
   onRenameTable?: (schemaName: string, oldName: string, newName: string) => Promise<void>
   onRenameSchema?: (oldName: string, newName: string) => Promise<void>
@@ -47,7 +49,8 @@ const TABLE_TYPE_ICONS = {
 
 export function ExplorerSidebarEditable({ 
   project, 
-  schemas, 
+  schemas,
+  pendingSchemas = new Set(), 
   onTableClick, 
   activeTableId, 
   currentVersion, 
@@ -55,6 +58,7 @@ export function ExplorerSidebarEditable({
   onCreateVersion, 
   onVersionChange,
   onCreateTable,
+  onCreateSchema,
   onDeleteTable,
   onRenameTable,
   onRenameSchema,
@@ -141,6 +145,7 @@ export function ExplorerSidebarEditable({
         activeView={activeView}
         onViewChange={setActiveView}
         onCreateTable={onCreateTable}
+        onCreateSchema={onCreateSchema}
       />
 
       {/* Version Switcher */}
@@ -166,21 +171,27 @@ export function ExplorerSidebarEditable({
                   size="sm"
                   variant="outline"
                   className="mt-2 h-7 text-xs"
-                  onClick={onCreateTable}
+                  onClick={onCreateSchema}
                 >
-                  Create your first table
+                  Create your first schema
                 </Button>
               </div>
             ) : (
               Object.entries(schemas).map(([schemaKey, schema]) => {
                 const isExpanded = expandedSchemas.has(schemaKey)
                 const isEditingSchema = editingItem === `schema-${schemaKey}`
+                const isPending = pendingSchemas.has(schemaKey)
+                const tableCount = Object.keys(schema.tables).length
+                const isEmpty = tableCount === 0
 
                 return (
                   <div key={schemaKey} className="mb-2">
                     <ContextMenu>
                       <ContextMenuTrigger>
-                        <div className="group flex items-center">
+                        <div className={cn(
+                          "group flex items-center",
+                          isPending && "opacity-70"
+                        )}>
                           {isEditingSchema ? (
                             <div className="flex-1 flex items-center gap-2 px-2 py-1">
                               {isExpanded ? (
@@ -207,35 +218,62 @@ export function ExplorerSidebarEditable({
                                 ) : (
                                   <ChevronRight className="h-3 w-3" />
                                 )}
-                                <span className="text-xs font-medium">{schema.name}</span>
-                                <span className="ml-auto text-xs text-sidebar-foreground/60">
-                                  {Object.keys(schema.tables).length}
-                                </span>
+                                <span className={cn(
+                                  "text-xs font-medium",
+                                  isPending && "italic"
+                                )}>{schema.name}</span>
+                                {isEmpty ? (
+                                  <Badge variant="outline" className="ml-auto text-[10px] px-1 h-4 text-muted-foreground">
+                                    empty
+                                  </Badge>
+                                ) : (
+                                  <span className="ml-auto text-xs text-sidebar-foreground/60">
+                                    {tableCount}
+                                  </span>
+                                )}
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                                onClick={() => setEditingItem(`schema-${schemaKey}`)}
-                              >
-                                <Edit2 className="h-3 w-3" />
-                              </Button>
+                              {!isPending && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  onClick={() => setEditingItem(`schema-${schemaKey}`)}
+                                >
+                                  <Edit2 className="h-3 w-3" />
+                                </Button>
+                              )}
                             </>
                           )}
                         </div>
                       </ContextMenuTrigger>
                       <ContextMenuContent>
-                        <ContextMenuItem onClick={() => setEditingItem(`schema-${schemaKey}`)}>
-                          Rename Schema
-                        </ContextMenuItem>
+                        {!isPending && (
+                          <ContextMenuItem onClick={() => setEditingItem(`schema-${schemaKey}`)}>
+                            Rename Schema
+                          </ContextMenuItem>
+                        )}
                         <ContextMenuItem onClick={onCreateTable}>
                           Add Table
+                        </ContextMenuItem>
+                        <ContextMenuItem onClick={onCreateSchema}>
+                          Add Schema
                         </ContextMenuItem>
                       </ContextMenuContent>
                     </ContextMenu>
 
                     {isExpanded && (
                       <div className="ml-4 mt-1 space-y-0.5">
+                        {isEmpty && (
+                          <div className="px-2 py-2 text-xs text-muted-foreground italic">
+                            No tables yet.{" "}
+                            <button 
+                              onClick={onCreateTable}
+                              className="text-primary hover:underline"
+                            >
+                              Add one
+                            </button>
+                          </div>
+                        )}
                         {Object.entries(schema.tables).map(([tableKey, table]) => {
                           const tableId = `${schemaKey}.${tableKey}`
                           const isActive = activeTableId === tableId

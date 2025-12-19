@@ -133,6 +133,46 @@ pnpm build:web
 
 ## 📋 Changelog
 
+### Version 1.2 - Multi-Schema Support (December 19, 2025)
+
+**New Features:**
+- **Schema Creation from Sidebar**: Users can now create new schemas directly from the explorer sidebar using the new "Create Schema" button (keyboard shortcut: ⇧⌘N / Ctrl+Shift+N)
+- **Schema Creation Dialog**: New modal dialog with schema name validation, including:
+  - Client-side and server-side validation
+  - Reserved name checking (public, pg_catalog, etc.)
+  - Duplicate detection
+  - Real-time validation feedback with visual indicators
+- **Enhanced Table Creation**: The "Create Table" dialog now supports creating tables in new schemas:
+  - "Create new schema..." option in schema dropdown
+  - Inline schema name validation when creating new schema
+  - Seamless workflow from schema creation to table creation
+- **Pending Schema State**: Schemas created via the dialog appear immediately in the sidebar with an "empty" indicator, persisting until the first table is added
+
+**Backend Changes:**
+- Added `SchemaNameValidator` class to `models/dictionary.py` with validation rules:
+  - Must start with a lowercase letter
+  - Only lowercase letters, numbers, and underscores allowed
+  - Maximum 63 characters
+  - Reserved names blocked
+- New API endpoint: `GET /api/v1/tables/projects/{project_id}/versions/{version}/schemas/validate`
+  - Validates schema names before creation
+  - Returns validation status, existence check, and error messages
+
+**Frontend Changes:**
+- New component: `create-schema-dialog.tsx` - Modal for schema creation
+- Updated `sidebar-toolbar.tsx` - Added "Create Schema" button with Database icon
+- Updated `explorer-sidebar-editable.tsx`:
+  - Added `pendingSchemas` and `onCreateSchema` props
+  - Visual indicator for empty/pending schemas
+  - Context menu includes "Add Schema" option
+- Updated `create-table-dialog.tsx` - Enhanced schema selection with new schema creation option
+- Updated `api.ts` - Added `schemasApi.validate()` method
+- Updated `page.tsx` (explorer) - Added pending schemas state management with merge logic
+
+**Keyboard Shortcuts:**
+- ⌘N / Ctrl+N: Create new table
+- ⇧⌘N / Ctrl+Shift+N: Create new schema
+
 ### Version 1.1 - UI/UX Consistency Update (December 15, 2025)
 
 **High Severity Fixes:**

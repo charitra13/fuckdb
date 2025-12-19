@@ -1,17 +1,18 @@
 "use client"
 
-import { useEffect, useState, use, useCallback } from "react"
+import { useEffect, useState, use, useCallback, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { ExplorerNavbar } from "@/components/explorer/explorer-navbar"
 import { ExplorerSidebarEditable } from "@/components/explorer/explorer-sidebar-editable"
 import { SchemaTableEditable } from "@/components/schema-table-editable"
 import { ColumnProperties } from "@/components/column-properties"
-import { projectsApi, versionsApi, mapDictionaryToSchemasUI, type Column, type Table, type Project, type Schema } from "@/lib/api"
+import { projectsApi, versionsApi, tablesApi, schemasApi, mapDictionaryToSchemasUI, type Column, type Table, type Project, type Schema } from "@/lib/api"
 import { X, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { CreateTableDialog } from "@/components/create-table-dialog"
+import { CreateSchemaDialog } from "@/components/create-schema-dialog"
 import { DeleteTableDialog } from "@/components/delete-table-dialog"
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts"
 import { useUser } from "@/hooks/use-user"
@@ -42,6 +43,10 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
   const [versionRow, setVersionRow] = useState<{ version: number; name?: string; description?: string } | null>(null)
   // TODO: Populate versions list for keyboard navigation
   const [versions] = useState<Version[]>([])
+  
+  // Pending schemas - schemas created locally but not yet persisted to backend
+  // These will be persisted when the first table is added to them
+  const [pendingSchemas, setPendingSchemas] = useState<Set<string>>(new Set())
 
   const refreshLatest = useCallback(async () => {
     const latest = await versionsApi.latest(projectId)
@@ -53,11 +58,39 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
     } : null)
     
     if (latest.dictionary) {
-      setSchemas(mapDictionaryToSchemasUI(latest.dictionary))
+      const newSchemas = mapDictionaryToSchemasUI(latest.dictionary)
+      setSchemas(newSchemas)
+      
+      // Clean up pending schemas that are now persisted
+      setPendingSchemas(prev => {
+        const newPending = new Set(prev)
+        for (const schemaName of prev) {
+          if (newSchemas[schemaName] && Object.keys(newSchemas[schemaName].tables).length > 0) {
+            newPending.delete(schemaName)
+          }
+        }
+        return newPending
+      })
     } else {
       setSchemas({})
     }
   }, [projectId])
+  
+  // Merge persisted schemas with pending schemas for display
+  const displaySchemas = useMemo(() => {
+    const merged = { ...schemas }
+    for (const name of pendingSchemas) {
+      if (!merged[name]) {
+        merged[name] = { name, tables: {} }
+      }
+    }
+    return merged
+  }, [schemas, pendingSchemas])
+  
+  // Handler to add a new pending schema
+  const handleCreateSchema = useCallback((schemaName: string) => {
+    setPendingSchemas(prev => new Set(prev).add(schemaName))
+  }, [])
 
   const handleVersionChange = useCallback(async (version: number) => {
     try {
@@ -127,6 +160,7 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
   const [activeTab, setActiveTab] = useState<string | null>(null)
   const [selectedColumn, setSelectedColumn] = useState<{ column: Column; tableName: string } | null>(null)
   const [creatingTable, setCreatingTable] = useState(false)
+  const [creatingSchema, setCreatingSchema] = useState(false)
   const [deletingTable, setDeletingTable] = useState<string | null>(null)
   const [activeSchemaName, setActiveSchemaName] = useState<string | null>(null)
   // TODO: Implement unsaved changes tracking
@@ -166,6 +200,12 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
       key: 'n',
       ctrlKey: true,
       handler: () => setCreatingTable(true)
+    },
+    {
+      key: 'n',
+      ctrlKey: true,
+      shiftKey: true,
+      handler: () => setCreatingSchema(true)
     },
     {
       key: 's',
@@ -256,7 +296,8 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
                     {project ? (
                       <ExplorerSidebarEditable
                         project={project}
-                        schemas={schemas}
+                        schemas={displaySchemas}
+                        pendingSchemas={pendingSchemas}
                         onTableClick={handleTableClick}
                         activeTableId={activeTab}
                         currentVersion={versionRow?.version ?? null}
@@ -264,17 +305,29 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
                         onCreateVersion={createNewVersion}
                         onVersionChange={handleVersionChange}
                         onCreateTable={() => setCreatingTable(true)}
+                        onCreateSchema={() => setCreatingSchema(true)}
                         onDeleteTable={(schemaName, tableName) => {
-                          console.log('Delete table:', schemaName, tableName)
-                          // TODO: Implement delete table API call
+                          setActiveSchemaName(schemaName)
+                          setDeletingTable(tableName)
                         }}
                         onRenameTable={async (schemaName, oldName, newName) => {
-                          console.log('Rename table:', schemaName, oldName, '->', newName)
-                          // TODO: Implement rename table API call
+                          try {
+                            await tablesApi.patch(projectId, versionRow?.version ?? 0, oldName, {
+                              name: newName,
+                              schema_name: schemaName
+                            })
+                            await refreshLatest()
+                          } catch (e) {
+                            console.error('Failed to rename table:', e)
+                          }
                         }}
                         onRenameSchema={async (oldName, newName) => {
-                          console.log('Rename schema:', oldName, '->', newName)
-                          // TODO: Implement rename schema API call
+                          try {
+                            await schemasApi.rename(projectId, versionRow?.version ?? 0, oldName, newName)
+                            await refreshLatest()
+                          } catch (e) {
+                            console.error('Failed to rename schema:', e)
+                          }
                         }}
                         isRefreshing={loading}
                         hasUnsavedChanges={hasUnsavedChanges}
@@ -406,8 +459,16 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
         onOpenChange={(o) => setCreatingTable(o)}
         projectId={projectId}
         version={versionRow?.version ?? 0}
-        schemas={schemas}
+        schemas={displaySchemas}
         onCreated={refreshLatest}
+      />
+      <CreateSchemaDialog
+        open={creatingSchema}
+        onOpenChange={(o) => setCreatingSchema(o)}
+        projectId={projectId}
+        version={versionRow?.version ?? 0}
+        existingSchemas={Object.keys(displaySchemas)}
+        onCreated={handleCreateSchema}
       />
       <DeleteTableDialog
         open={!!deletingTable}
@@ -416,7 +477,14 @@ export default function ExplorerPage({ params }: { params: Promise<{ projectId: 
         version={versionRow?.version ?? 0}
         schemaName={activeSchemaName || "public"}
         tableName={deletingTable}
-        onDeleted={refreshLatest}
+        onDeleted={() => {
+          // Close the tab if the deleted table was open
+          if (deletingTable) {
+            const tabId = `${activeSchemaName || "public"}.${deletingTable}`
+            handleCloseTab(tabId)
+          }
+          refreshLatest()
+        }}
       />
     </div>
   )

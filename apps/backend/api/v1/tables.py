@@ -16,7 +16,8 @@ from models.dictionary import (
     TableRequest,
     Column,
     TableType,
-    ColumnKey
+    ColumnKey,
+    SchemaNameValidator
 )
 from utils.response import success_response, error_response
 from utils.errors import NotFoundError, ValidationError, DatabaseError, ConflictError
@@ -593,4 +594,175 @@ async def get_table(
         raise
     except Exception as e:
         logger.error(f"Error getting table: {e}")
+        return error_response(str(e), status_code=500)
+
+
+# =============================
+# Schema Management Endpoints
+# =============================
+@router.patch("/projects/{project_id}/versions/{version}/schemas/{schema_name}")
+async def rename_schema(
+    project_id: str = Path(..., description="Project ID"),
+    version: int = Path(..., description="Version number"),
+    schema_name: str = Path(..., description="Current schema name"),
+    new_name: str = Query(..., description="New schema name"),
+    request: Request = None,
+    user=Depends(get_current_user)
+) -> Dict[str, Any]:
+    """Rename a schema (updates schema_name on all tables in that schema)."""
+    try:
+        user_id = get_user_id(user)
+        supabase_client = get_user_supabase(request)
+        
+        # Verify project access
+        if not verify_project_access(project_id, user_id, supabase_client):
+            raise HTTPException(status_code=403, detail="Access denied to this project")
+        
+        # Validate new name
+        if not new_name or not new_name.strip():
+            raise ValidationError("New schema name cannot be empty")
+        
+        new_name = new_name.strip()
+        
+        if new_name == schema_name:
+            return success_response(
+                data={"schema_name": new_name, "tables_updated": 0},
+                message="Schema name unchanged"
+            )
+        
+        # Get MongoDB ID for the version
+        mongo_id = get_version_mongo_id(project_id, version, supabase_client)
+        if not mongo_id:
+            raise NotFoundError(f"Version {version} not found")
+        
+        # Get dictionary from MongoDB
+        mongodb = get_mongodb()
+        if mongodb is None:
+            raise DatabaseError("MongoDB connection not available")
+        
+        dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(mongo_id)})
+        if not dictionary:
+            raise NotFoundError("Dictionary not found in MongoDB")
+        
+        # Get schemas data
+        schemas_data = dictionary.get("schemas", {})
+        
+        # Ensure schemas_data has the correct structure
+        if not isinstance(schemas_data, dict) or "tables" not in schemas_data:
+            raise NotFoundError(f"Schema '{schema_name}' not found")
+        
+        tables = schemas_data.get("tables", [])
+        
+        # Check if new schema name already exists (has tables)
+        new_schema_tables = [t for t in tables if t.get("schema_name") == new_name]
+        if new_schema_tables:
+            raise ConflictError(f"Schema '{new_name}' already exists with {len(new_schema_tables)} tables")
+        
+        # Find and update all tables in the schema
+        tables_updated = 0
+        for table in tables:
+            if table.get("schema_name") == schema_name:
+                table["schema_name"] = new_name
+                tables_updated += 1
+        
+        if tables_updated == 0:
+            raise NotFoundError(f"Schema '{schema_name}' not found or has no tables")
+        
+        # Update MongoDB
+        result = mongodb.dictionaries.update_one(
+            {"_id": ObjectId(mongo_id)},
+            {
+                "$set": {
+                    "schemas": schemas_data,
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
+        
+        if result.modified_count == 0:
+            raise DatabaseError("Failed to rename schema")
+        
+        return success_response(
+            data={
+                "old_name": schema_name,
+                "new_name": new_name,
+                "tables_updated": tables_updated
+            },
+            message=f"Schema '{schema_name}' renamed to '{new_name}' ({tables_updated} tables updated)"
+        )
+    
+    except HTTPException:
+        raise
+    except PyMongoError as e:
+        logger.error(f"MongoDB error renaming schema: {e}")
+        return error_response(f"Database error: {str(e)}", status_code=500)
+    except Exception as e:
+        logger.error(f"Error renaming schema: {e}")
+        return error_response(str(e), status_code=500)
+
+
+@router.get("/projects/{project_id}/versions/{version}/schemas/validate")
+async def validate_schema_name(
+    project_id: str = Path(..., description="Project ID"),
+    version: int = Path(..., description="Version number"),
+    name: str = Query(..., description="Schema name to validate"),
+    request: Request = None,
+    user=Depends(get_current_user)
+) -> Dict[str, Any]:
+    """
+    Validate a schema name without creating it.
+    
+    Checks:
+    - Naming rules (lowercase, starts with letter, alphanumeric + underscore)
+    - Reserved names (public, pg_catalog, etc.)
+    - Collision with existing schemas
+    """
+    try:
+        user_id = get_user_id(user)
+        supabase_client = get_user_supabase(request)
+        
+        # Verify project access
+        if not verify_project_access(project_id, user_id, supabase_client):
+            raise HTTPException(status_code=403, detail="Access denied to this project")
+        
+        # Validate naming rules
+        is_valid, error_msg = SchemaNameValidator.validate(name)
+        if not is_valid:
+            return success_response(
+                data={
+                    "valid": False,
+                    "name": name,
+                    "error": error_msg
+                },
+                message="Schema name validation failed"
+            )
+        
+        # Check if schema already exists (has tables)
+        mongo_id = get_version_mongo_id(project_id, version, supabase_client)
+        schema_exists = False
+        
+        if mongo_id:
+            mongodb = get_mongodb()
+            if mongodb is not None:
+                dictionary = mongodb.dictionaries.find_one({"_id": ObjectId(mongo_id)})
+                if dictionary:
+                    schemas_data = dictionary.get("schemas", {})
+                    if isinstance(schemas_data, dict) and "tables" in schemas_data:
+                        tables = schemas_data.get("tables", [])
+                        existing_schemas = set(t.get("schema_name") for t in tables if t.get("schema_name"))
+                        schema_exists = name in existing_schemas
+        
+        return success_response(
+            data={
+                "valid": True,
+                "name": name,
+                "exists": schema_exists
+            },
+            message="Schema name is valid"
+        )
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error validating schema name: {e}")
         return error_response(str(e), status_code=500)

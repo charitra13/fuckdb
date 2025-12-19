@@ -4,7 +4,8 @@ import {
   History, 
   Settings,
   FolderTree,
-  TableIcon
+  TableIcon,
+  Database
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +20,7 @@ interface SidebarToolbarProps {
   activeView: "explorer" | "history" | "settings"
   onViewChange: (view: "explorer" | "history" | "settings") => void
   onCreateTable: () => void
+  onCreateSchema: () => void
   className?: string
 }
 
@@ -26,6 +28,7 @@ export function SidebarToolbar({
   activeView,
   onViewChange,
   onCreateTable,
+  onCreateSchema,
   className
 }: SidebarToolbarProps) {
   const tools = [
@@ -54,7 +57,7 @@ export function SidebarToolbar({
       <div className="flex items-center justify-between p-1">
         <div className="flex items-center">
           <TooltipProvider>
-            {/* New Table Button - Now on the left */}
+            {/* New Table Button */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -70,6 +73,26 @@ export function SidebarToolbar({
                 <div>
                   Create Table
                   <span className="ml-2 opacity-60">⌘N</span>
+                </div>
+              </TooltipContent>
+            </Tooltip>
+            
+            {/* New Schema Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  onClick={onCreateSchema}
+                >
+                  <Database className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                <div>
+                  Create Schema
+                  <span className="ml-2 opacity-60">⇧⌘N</span>
                 </div>
               </TooltipContent>
             </Tooltip>

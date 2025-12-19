@@ -39,6 +39,44 @@ class RelationshipType(str, Enum):
 
 
 # =============================
+# Schema Name Validator
+# =============================
+import re
+
+class SchemaNameValidator:
+    """Validator for database schema names."""
+    
+    # Pattern: lowercase letter followed by 0-62 lowercase letters, numbers, or underscores
+    PATTERN = re.compile(r'^[a-z][a-z0-9_]{0,62}$')
+    
+    # Reserved schema names that cannot be used
+    RESERVED = frozenset({'public', 'pg_catalog', 'information_schema', 'pg_toast', 'pg_temp'})
+    
+    @classmethod
+    def validate(cls, name: str) -> tuple[bool, Optional[str]]:
+        """
+        Validate a schema name.
+        
+        Args:
+            name: The schema name to validate
+            
+        Returns:
+            Tuple of (is_valid, error_message)
+            If valid, error_message is None
+        """
+        if not name:
+            return False, "Schema name cannot be empty"
+        
+        if not cls.PATTERN.match(name):
+            return False, "Must be lowercase, start with a letter, contain only letters/numbers/underscores, max 63 chars"
+        
+        if name in cls.RESERVED:
+            return False, f"'{name}' is a reserved schema name"
+        
+        return True, None
+
+
+# =============================
 # Core Schema Models
 # =============================
 class Column(BaseModel):
