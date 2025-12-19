@@ -11,6 +11,7 @@ import { InlineSelect, DATA_TYPES, CONSTRAINTS } from "@/components/ui/inline-se
 import { Checkbox } from "@/components/ui/checkbox"
 import type { Table as TableType, Column } from "@/lib/api"
 import { tablesApi } from "@/lib/api"
+import { useConfirmation } from "@/components/ui/confirmation-dialog"
 
 interface SchemaTableEditableProps {
   table: TableType
@@ -48,6 +49,7 @@ export function SchemaTableEditable({
 }: SchemaTableEditableProps) {
   const [localTable, setLocalTable] = useState(table)
   const [isSaving, setIsSaving] = useState<string | null>(null)
+  const { confirm, alert } = useConfirmation()
 
   const handleTableNameChange = async (newName: string) => {
     setIsSaving("table-name")
@@ -132,7 +134,15 @@ export function SchemaTableEditable({
 
   const handleDeleteColumn = async (index: number) => {
     const column = localTable.columns[index]
-    if (window.confirm(`Delete column "${column.name}"?`)) {
+    const confirmed = await confirm({
+      title: "Delete Column",
+      description: `Are you sure you want to delete column "${column.name}"? This action cannot be undone.`,
+      confirmText: "Delete",
+      cancelText: "Cancel",
+      variant: "destructive"
+    })
+    
+    if (confirmed) {
       setIsSaving(`col-${index}-delete`)
       try {
         // Call API to delete column
@@ -150,7 +160,12 @@ export function SchemaTableEditable({
         onUpdate()
       } catch (error) {
         console.error("Failed to delete column:", error)
-        alert("Failed to delete column. Please try again.")
+        await alert({
+          title: "Error",
+          description: "Failed to delete column. Please try again.",
+          confirmText: "OK",
+          variant: "destructive"
+        })
       } finally {
         setIsSaving(null)
       }

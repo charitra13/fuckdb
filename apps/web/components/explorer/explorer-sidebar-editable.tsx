@@ -11,6 +11,7 @@ import { VersionHistory } from "../version-history"
 import { InlineEdit } from "@/components/ui/inline-edit"
 import type { Project, Schema, Table } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useConfirmation } from "@/components/ui/confirmation-dialog"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -66,6 +67,21 @@ export function ExplorerSidebarEditable({
   const [expandedSchemas, setExpandedSchemas] = useState<Set<string>>(new Set(Object.keys(schemas)))
   const [activeView, setActiveView] = useState<"explorer" | "history" | "settings">("explorer")
   const [editingItem, setEditingItem] = useState<string | null>(null)
+  const { confirm } = useConfirmation()
+
+  const handleDeleteTable = async (schemaKey: string, tableKey: string, tableName: string) => {
+    const confirmed = await confirm({
+      title: "Delete Table",
+      description: `Are you sure you want to delete table "${tableName}"? This action cannot be undone.`,
+      confirmText: "Delete",
+      cancelText: "Cancel",
+      variant: "destructive"
+    })
+    
+    if (confirmed && onDeleteTable) {
+      onDeleteTable(schemaKey, tableKey)
+    }
+  }
 
   const toggleSchema = (schemaName: string) => {
     const newExpanded = new Set(expandedSchemas)
@@ -284,9 +300,7 @@ export function ExplorerSidebarEditable({
                                             className="h-6 w-6"
                                             onClick={(e) => {
                                               e.stopPropagation()
-                                              if (window.confirm(`Delete table "${table.name}"?`)) {
-                                                onDeleteTable(schemaKey, tableKey)
-                                              }
+                                              handleDeleteTable(schemaKey, tableKey, table.name)
                                             }}
                                           >
                                             <Trash2 className="h-3 w-3 text-destructive" />
@@ -307,11 +321,7 @@ export function ExplorerSidebarEditable({
                                 {onDeleteTable && (
                                   <ContextMenuItem 
                                     className="text-destructive"
-                                    onClick={() => {
-                                      if (window.confirm(`Delete table "${table.name}"?`)) {
-                                        onDeleteTable(schemaKey, tableKey)
-                                      }
-                                    }}
+                                    onClick={() => handleDeleteTable(schemaKey, tableKey, table.name)}
                                   >
                                     Delete Table
                                   </ContextMenuItem>
