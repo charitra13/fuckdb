@@ -41,3 +41,6 @@ echo ""
 echo "📋 Development URLs:"
 echo "   - Frontend: http://localhost:3000"
 echo "   - Backend: http://localhost:8000"
+
+echo "🚀 Running development servers..."
+pnpm dev
