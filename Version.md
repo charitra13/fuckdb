@@ -1,5 +1,47 @@
 # Version History
 
+## Version 2.2.4 - Table Creation Column Validation Fix
+**Release Date**: December 19, 2025
+
+### Bug Fixes
+
+#### Table Creation API
+- **Fixed**: Table creation now properly handles empty/invalid columns
+- **Fixed**: Tables created without column details now automatically get default "id" column
+- **Fixed**: Invalid columns with empty names or data types are filtered out before table creation
+
+### Technical Details
+
+#### Backend (`apps/backend/`)
+- **`api/v1/tables.py`**: Updated `create_table` function column validation logic
+  - Added filtering for columns with empty or whitespace-only names
+  - Added filtering for columns with empty or whitespace-only data types
+  - Default "id" column is now added when no valid columns are provided (after filtering)
+  - Valid columns are preserved when provided
+
+### Problem
+Previously, when users created a table without filling in column details, the frontend would send columns with empty names/types. The backend only checked if the columns array existed, not whether it contained valid columns, resulting in tables being created with invalid columns that didn't display properly.
+
+### Solution
+The validation logic now:
+1. Filters out columns with empty or whitespace-only names
+2. Filters out columns with empty or whitespace-only data types
+3. Adds the default "id" column only if no valid columns remain after filtering
+4. Uses the filtered valid columns if any exist
+
+### Files Modified
+| File | Changes |
+|------|---------|
+| `apps/backend/api/v1/tables.py` | Updated column validation logic in `create_table` function (lines 187-199) |
+
+### Impact
+- ✅ Tables created without columns now properly display with default "id" column
+- ✅ Invalid columns are automatically filtered out
+- ✅ Users can create tables without needing to add column details first
+- ✅ Backward compatible - existing valid column creation still works
+
+---
+
 ## Version 2.2.3 - Vercel Analytics Integration
 **Release Date**: December 19, 2025
 

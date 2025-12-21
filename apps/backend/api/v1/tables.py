@@ -184,8 +184,16 @@ async def create_table(
         # Create new table
         new_table = table_data.model_dump(by_alias=True, exclude_none=True)
         
-        # Add default columns if none provided
-        if not new_table.get("columns"):
+        # Filter out invalid columns (empty name or data_type)
+        columns = new_table.get("columns", [])
+        valid_columns = [
+            col for col in columns
+            if col.get("name") and col.get("name").strip() 
+            and col.get("data_type") and col.get("data_type").strip()
+        ]
+        
+        # Add default column if no valid columns provided
+        if not valid_columns:
             new_table["columns"] = [
                 {
                     "name": "id",
@@ -197,6 +205,8 @@ async def create_table(
                     "is_indexed": True
                 }
             ]
+        else:
+            new_table["columns"] = valid_columns
         
         # Add the table to the schemas
         schemas_data["tables"].append(new_table)
