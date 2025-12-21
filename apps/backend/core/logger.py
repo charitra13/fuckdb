@@ -6,6 +6,7 @@ Sets up structured logging with JSON format for production.
 import logging
 import logging.config
 import sys
+from pathlib import Path
 from typing import Dict, Any
 from .config import settings
 import json
@@ -121,6 +122,10 @@ def setup_logging() -> None:
     
     # Add file handler in production
     if settings.IS_PRODUCTION:
+        # Ensure logs directory exists before creating file handler
+        logs_dir = Path("logs")
+        logs_dir.mkdir(parents=True, exist_ok=True)
+        
         log_config["handlers"]["file"] = {
             "class": "logging.handlers.RotatingFileHandler",
             "level": settings.LOG_LEVEL,
