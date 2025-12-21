@@ -1,5 +1,68 @@
 # Version History
 
+## Version 2.2.5 - Landing Page Overhaul
+**Release Date**: December 21, 2025
+
+### New Features
+
+#### High-Converting Landing Page
+- **Replaced**: Previous `/login` redirect with a full professional landing page
+- **Hero Section**: Compelling headline with animated entrance, dual CTAs, and interactive schema mockup
+- **Features Grid**: Six feature cards highlighting key value propositions with hover animations
+- **CTA Section**: Strong call-to-action with gradient background and pattern overlay
+- **Footer**: Complete footer with navigation links organized by category
+
+### SEO Optimizations
+- **Enhanced Metadata**: Title, description, and keywords optimized for database design tools
+- **Open Graph Tags**: Full OG metadata for social media sharing
+- **Twitter Cards**: Summary large image card configuration
+- **Semantic HTML**: Proper use of `<main>`, `<section>`, `<nav>`, `<header>`, `<footer>` elements
+- **Accessibility**: ARIA labels, proper heading hierarchy, keyboard navigation
+
+### Components Created (`apps/web/components/landing/`)
+
+| Component | Description |
+|-----------|-------------|
+| `navbar.tsx` | Fixed navigation with logo, links, and auth buttons; mobile responsive with hamburger menu |
+| `hero.tsx` | Animated hero with headline, subheadline, CTAs, and interactive schema explorer mockup |
+| `features.tsx` | 6-card responsive grid showcasing Visual Design, Version Control, ER Diagrams, Performance, Security, and Export features |
+| `cta-section.tsx` | Full-width CTA banner with gradient background and dual buttons |
+| `footer.tsx` | Multi-column footer with product, resources, company, and legal links |
+| `index.ts` | Barrel export for all landing components |
+
+### Technical Details
+- **Animations**: Framer Motion for smooth fade-in, slide-up, and stagger effects
+- **Responsive Design**: Mobile-first approach with breakpoints for tablet and desktop
+- **Theme Integration**: Uses existing Tailwind CSS variables (primary, secondary, muted, etc.)
+- **Icons**: Lucide React icons throughout for consistency
+
+### Files Modified
+
+| File | Changes |
+|------|---------|
+| `apps/web/app/page.tsx` | Complete rewrite from redirect to landing page with SEO metadata |
+
+### Files Created
+
+| File | Description |
+|------|-------------|
+| `apps/web/components/landing/navbar.tsx` | Landing page navigation component |
+| `apps/web/components/landing/hero.tsx` | Hero section with animations |
+| `apps/web/components/landing/features.tsx` | Features grid section |
+| `apps/web/components/landing/cta-section.tsx` | Call-to-action section |
+| `apps/web/components/landing/footer.tsx` | Footer component |
+| `apps/web/components/landing/index.ts` | Barrel exports |
+
+### Impact
+- ✅ Professional first impression for new visitors
+- ✅ Clear value proposition communicated immediately
+- ✅ Improved SEO with proper metadata and semantic structure
+- ✅ Mobile-responsive design for all screen sizes
+- ✅ Smooth animations enhance user engagement
+- ✅ Easy navigation to login/signup for conversions
+
+---
+
 ## Version 2.2.4 - Table Creation Column Validation Fix
 **Release Date**: December 19, 2025
 
