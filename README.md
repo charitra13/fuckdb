@@ -90,6 +90,27 @@ pnpm dev:backend
 pnpm build:web
 ```
 
+## 🚀 Deployment
+
+### Backend Deployment (Fly.io)
+
+The backend is configured for deployment on Fly.io using Docker. See the detailed deployment guide:
+
+- **[Backend Deployment Guide](apps/backend/DEPLOYMENT.md)** - Complete instructions for deploying to Fly.io
+
+**Quick Start:**
+```bash
+cd apps/backend
+fly launch
+fly secrets set SUPABASE_URL=... SUPABASE_ANON_KEY=... # etc.
+fly deploy
+```
+
+**Key Files:**
+- `apps/backend/Dockerfile` - Docker container configuration
+- `apps/backend/fly.toml` - Fly.io app configuration
+- `apps/backend/.dockerignore` - Files excluded from Docker build
+
 ## 📦 Package Structure
 
 - **@fuckdb/ui**: Shared UI components (Button, Card, Form, etc.)
