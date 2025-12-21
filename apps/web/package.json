@@ -61,7 +61,8 @@
     "zod": "^4.1.11",
     "@fuckdb/ui": "workspace:*",
     "@fuckdb/diagram": "workspace:*",
-    "@fuckdb/types": "workspace:*"
+    "@fuckdb/types": "workspace:*",
+    "@vercel/analytics": "^1.1.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
